@@ -50,7 +50,7 @@ Work in the job folder; the author's file in `original_from_author\` is never ch
    python -X utf8 D:\Git\conling-thesis-tools\thesis\preflight_docx.py <short>.docx --profile fao_profile.json --report preflight_report.md --approvals preflight_approvals.csv
    python -I -X utf8 <skill>\scripts\fao_extra_checks.py <short>.docx --out fao_extra_report.md --approvals fao_extra_approvals.csv
    ```
-3. **Put the results to Frans** in one decision table (CLAUDE.md reply rules): STOP rows; B1 heading proposals (one row each, with the text); E1 caption restyles; the A counts in one row ("apply all A fixes"). C rows are left blank in the CSV and the table says why. E3 numbering gaps, E6 bold and E7 list problems go into `DECISIONS.md` for the edit or the author sheet, not into the clean-up.
+3. **Put the results to Frans** in one decision table (CLAUDE.md reply rules), with the heading and pronoun findings of step 2 as one row each by rule (see "Heading and pronoun report" below): STOP rows; B1 heading proposals (one row each, with the text); E1 caption restyles; the A counts in one row ("apply all A fixes"). C rows are left blank in the CSV and the table says why. E3 numbering gaps, E6 bold and E7 list problems go into `DECISIONS.md` for the edit or the author sheet, not into the clean-up.
 4. **Approvals**: Frans puts `y` in the `approve` column, or answers in chat and Claude fills the column with his answer quoted in `DECISIONS.md`. Never approve a row he did not answer.
 5. **Apply**:
    ```
@@ -71,6 +71,15 @@ Work in the job folder; the author's file in `original_from_author\` is never ch
    - Frans opens it in Word and does any Word-only item.
 7. **Export** with editor_tool v3.4: `python -X utf8 D:\Git\conling-thesis-tools\thesis\editor_tool.py --export REF<epoch>_<short>.docx`. That `_for_ai.md` is the one source for the quote (preflight, LANG-EVAL) and for `fao-manuscript-editing` Phase 0a onwards.
 8. **Log** in `DECISIONS.md` and `PLAN.md` §7: version 0 file name, A counts, approved rows, what went to the edit or author, the reports kept in `PREFLIGHT\_pre-export\`.
+
+## Heading and pronoun report (G5 and G6 of the JWGD final check, decision 28)
+
+The final-check prompt (`FAO_single_run_manuscript_procedure_JWGD.md`, Phase 10, commit af314d9) runs at the end. Its two detection scans also run here, once, before the export, so heading problems are known when the headings are resolved. `fao_extra_checks.py` (E9, E10; `hp_checks.py`) does them on the DOCX, read-only, and writes `<report>_heading_pronoun.csv` (ID, Check, Para, Text, Finding, Route, Decision) for Frans:
+
+- **E9 pronouns (G5):** I, we, us, our, my outside quotations, the reference list, Roman numerals and initials. Route: editor row, naming the actor the text already names (001NM1); author row if the actor is unclear.
+- **E10 headings (G6):** question forms, final full stops, long or sentence-like headings, abbreviations other than FAO and COVID-19, subtitle separators (spaced en dash), orphan headings (no paragraph, table or picture before the next heading), unnumbered headings among numbered siblings, numbering gaps and jumps, and level jumps (H1 to H3, H3 to H5).
+- **Never changed in version 0.** Wording and structure decisions go to the editor sheet (`STRUCTURE` rows) and the author sheet (missing sections). Version 0 only carries the structural fixes already approved (promotion, caption). Phase 10 runs G5 and G6 again on the delivered file.
+- **Not duplicated in Phase 0a:** the bold-line promotions are done here; Phase 0a only checks them. Series default S7 and `references/heading-form.md` of `fao-manuscript-editing` say how each heading finding is resolved.
 
 ## Known traps (from FAO27112026, 27 Nov 2026)
 

@@ -14,7 +14,9 @@ Runs beside the thesis preflight (preflight_docx.py) and covers what it does not
   Apply:    python fao_extra_checks.py IN.docx --apply --approved fao_extra_approvals.csv --output OUT.docx
             (applies approved E1 rows only: style change, text untouched; verifies text unchanged)
 """
-import argparse, csv, re, sys, zipfile
+import argparse, csv, os, re, sys, zipfile
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import hp_checks  # G5/G6 of the JWGD final check, detection only (decision 28)
 import docx
 from docx.oxml.ns import qn
 
@@ -148,12 +150,31 @@ def report(args):
           f'## E7 Abbreviations list: {len(abbr)} entries; not alphabetical at: {", ".join(unsorted) or "none"}', '']
     seps = sorted({s for _, s, _ in abbr})
     L += [f'- separators used: {", ".join(seps) or "n/a"}']
+    # E9 pronouns (G5) and E10 headings (G6, numbering gaps, level jumps): one table, detection only
+    pr = hp_checks.pronouns(d)
+    hd = hp_checks.headings(d) + hp_checks.numbering_gaps(d) + hp_checks.level_jumps(d)
+    fnd = [('E9 first-person pronoun', x['para'], x['text'], f'"{x["word"]}" in {x["where"]}', 'editor row: name the actor the text already names (001NM1); author row if the actor is unclear') for x in pr]
+    fnd += [('E10 heading', i, t, r, route) for i, r, t, route in hd]
+    L += ['', f'## E9 First-person pronouns outside quotations and the reference list ({len(pr)}): detection only', '']
+    L += [f'- {x["where"]} ¶{x["para"]}: "{x["word"]}" in "{x["text"]}"' for x in pr] or ['- none']
+    L += ['', f'## E10 Heading rules, numbering and levels ({len(hd)}): detection only, wording is an editor row (G6)', '']
+    by_rule = {}
+    for i, r, t, route in hd:
+        by_rule.setdefault(r.split(' (')[0], []).append((i, r, t))
+    for rule, items in sorted(by_rule.items()):
+        L += [f'- **{rule}** ({len(items)}): ' + '; '.join(f'¶{i} "{t[:50]}"' for i, r, t in items[:6]) + (' …' if len(items) > 6 else '')]
+    with open(os.path.splitext(args.out)[0] + '_heading_pronoun.csv', 'w', encoding='utf-8-sig', newline='') as f:
+        w = csv.writer(f, delimiter='\t', quoting=csv.QUOTE_ALL)
+        w.writerow(['ID', 'Check', 'Para', 'Text', 'Finding', 'Route', 'Decision'])
+        for n, (chk, i, t, fi, route) in enumerate(fnd, 1):
+            w.writerow([f'HP{n:03d}', chk, '' if i is None else i, t, fi, route, ''])
     open(args.out, 'w', encoding='utf-8').write('\n'.join(L) + '\n')
     with open(args.approvals, 'w', encoding='utf-8-sig', newline='') as f:
         w = csv.DictWriter(f, fieldnames=['type', 'para', 'style', 'proposed', 'text', 'approve'])
         w.writeheader()
         w.writerows(r1)
     print(f'E1 {len(r1)} | E2 {len(r2)} | E3 {len(r3)} | E4 {len(boxes)} boxes | E5 ToC {toc} | E6 {bold} | E7 {len(abbr)} entries, {len(unsorted)} out of order')
+    print(f'E9 pronouns {len(pr)} | E10 heading findings {len(hd)} (numbering gaps {len(hp_checks.numbering_gaps(d))}, level jumps {len(hp_checks.level_jumps(d))})')
     print(f'Report: {args.out}\nApprovals: {args.approvals}')
 
 
