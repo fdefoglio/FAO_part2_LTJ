@@ -18,3 +18,5 @@ Not in this repository (fetch them, do not copy them here): the FAO style regist
 GitHub is the source of truth for the skills and scripts; a plugin copy goes stale. `python -I -X utf8 tools\sync_from_github.py` shows what differs (dry run); add `--apply` to update `C:\Users\User\.claude\skills\` (`fao-manuscript-editing`, `fao-pre-export-cleanup`) and `C:\Temp\Research-LE\_tools\`. Old copies go to `C:\Temp\Research-LE\_sync_backup\`. Remove any plugin copy of the same skills afterwards.
 
 The heading and pronoun scans (G5, G6) live in `skills/fao-pre-export-cleanup/scripts/hp_checks.py` and run from `fao_extra_checks.py`.
+
+`word_round.py` (numbered Word-phase rounds) is used through `skills/fao-word-phase`.
