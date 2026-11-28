@@ -72,3 +72,7 @@ New style questions, author rows, the Word F9 and Word Compare, sending to the c
 3. B version 0 additions (medium).
 4. C port `apply_phase9.py` to v3.4 (medium; needs tests on a real file).
 5. D packaging and renumber helper (small).
+
+## Decision 29 (28 Nov 2026): the final check cannot be forgotten
+
+The JWGD procedure (commit af314d9 and later) is Phase 10 and is now required before delivery. Claude runs it as an independent subagent per document, `fill_final_check.py` fills its placeholders, `final_check_receipt.py` writes a receipt bound to the sha256 of the delivered DOCX, and `package_delivery.py` refuses to package without it. The procedure stays one master file in the repository root; `sync_from_github.py` keeps a local copy in `references/final-check-jwgd.md`.

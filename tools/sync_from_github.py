@@ -4,6 +4,7 @@ GitHub (fdefoglio/FAO_part2_LTJ) is the source of truth; a plugin copy goes stal
   skills/<name>/**            -> C:\\Users\\User\\.claude\\skills\\<name>\\      (user-level skills, read from disk by Claude Code)
   tools/** (not data/)        -> C:\\Temp\\Research-LE\\_tools\\
   docs/FAO_series_defaults.md -> C:\\Temp\\Research-LE\\FAO_series_defaults.md
+  FAO_single_run_manuscript_procedure_JWGD.md -> ...\\skills\\fao-manuscript-editing\\references\\final-check-jwgd.md
 Only files that differ are replaced; the old copy goes to C:\\Temp\\Research-LE\\_sync_backup\\<timestamp>\\ (never inside a skill folder). Dry run by default.
 
   python -I -X utf8 sync_from_github.py                    (shows what would change, branch main)
@@ -29,6 +30,9 @@ def target(path):
         return os.path.join(SKILLS, *parts[1:]), os.path.join(SKILLS, parts[1])
     if parts[0] == 'tools' and len(parts) > 1 and parts[1] not in ('data', 'README.md'):
         return os.path.join(JOBS, '_tools', *parts[1:]), os.path.join(JOBS, '_tools')
+    if path == 'FAO_single_run_manuscript_procedure_JWGD.md':   # single master of the final check (Phase 10)
+        return (os.path.join(SKILLS, 'fao-manuscript-editing', 'references', 'final-check-jwgd.md'),
+                os.path.join(SKILLS, 'fao-manuscript-editing'))
     if path == 'docs/FAO_series_defaults.md':
         return os.path.join(JOBS, 'FAO_series_defaults.md'), JOBS
     return None, None

@@ -648,8 +648,8 @@ Phase 7  references rectification (FAOSTYLE author-date)
 Phase 8  comment sheet & author-query round
 Phase 9  DOCX handoff + NOCS delivery gate (Apply 0) + post-edit
          acronym/foreign-language audit (flag list only)
-Phase 10 [optional, per manuscript] post-handoff finalization — JWGD single-run
-         procedure, fetched from GitHub at run time (see Phase 10)
+Phase 10 final check, REQUIRED before delivery — JWGD single-run procedure run by Claude as an
+         independent subagent per document; receipt with the file's sha256; package_delivery.py refuses without it
 ```
 
 Pass parameters, decision sequences, exact regexes and phase receipts are in
@@ -1061,27 +1061,40 @@ without a definition must either carry `[EXPANSION NEEDED]` with its author
 row, or be fixed in the markdown and re-imported before delivery. Report the
 other findings as a flag list.
 
-### Phase 10 — Post-handoff finalization (optional, per manuscript)
+### Phase 10 — Final check (required before delivery; decision 29, 28 Nov 2026)
 
-When the user asks to finalize a manuscript after Phase 9 — pronoun and heading
-scan, two-direction citation cross-reference audit, comment-sheet triage, and the
-import-ready editor change lists — run the JWGD single-run procedure. It consumes
-this pipeline's deliverables (final DOCX, labelled markdown export, comment sheet)
-and produces the author-facing sheet, the editor CSVs and the cross-reference
-report. It is a separate, self-contained procedure; nothing else runs before or
-after it.
+The JWGD single-run procedure is the last gate of every document: pronoun and heading
+scan, two-direction citation cross-reference audit, foreign terms, abbreviations,
+tables and figures, spelling, NOCS country names, comment-sheet triage and the
+import-ready editor change lists. It was optional and depended on Frans remembering
+to run it. It is now part of delivery: **no document is called ready, final or sent
+until it has a final-check receipt for the exact delivered file.**
 
-Do not reimplement or copy its rules here. Fetch the live template at run time —
-GitHub is the single master, and it is revised between jobs:
+**Claude runs it, not Frans, as an independent subagent per document** (a fresh agent
+that did not do the edit; the VGGT independent check found 71 findings, decisions
+83–92). Documents of one job run in parallel.
 
-```
-curl -sSL -o /tmp/FAO_single_run_JWGD.md https://raw.githubusercontent.com/fdefoglio/FAO_part2_LTJ/main/FAO_single_run_manuscript_procedure_JWGD.md
-```
+1. Finish Phase 9 first: `run_gates.py` reports "ALL CHECKED GATES PASS".
+2. Fill the procedure's placeholders from the job (REF, document code, labelled
+   markdown, the DOCX, the live comment-sheet rows, output folder):
+   `python -X utf8 ..\_tools\fill_final_check.py --docx <delivered>.docx --md <export>.md --sheet <rows.tsv> --ref <REF> --code <doc> --out WORK\final_check_<doc>`.
+   The procedure text is the single master `FAO_single_run_manuscript_procedure_JWGD.md`
+   in the repository root; `sync_from_github.py` keeps a local copy in `references\final-check-jwgd.md`.
+   Do not copy or reimplement its rules here, and never run it from memory.
+3. Give the filled prompt to the subagent; it writes its deliverables to the output folder.
+4. Fix what it reports as Editor (in the markdown, re-import, re-run the gates) and log
+   Author items on the live sheet. Repeat from step 1 until no Editor item is open.
+5. Write the receipt: `python -X utf8 ..\_tools\final_check_receipt.py write --docx <delivered>.docx --doc <doc> --open 0 --author <n> --out DELIVERY\<doc>\FINAL_CHECK_RECEIPT.md`.
+   It records the sha256 of the delivered file; changing the file afterwards voids it.
+6. `package_delivery.py --final-check DELIVERY\<doc>\FINAL_CHECK_RECEIPT.md` verifies the
+   receipt against the file and refuses to package without it.
 
-Fill in the `{{...}}` placeholders per manuscript and follow the fetched text
-as written. Whatever the fetched text says, run the NOCS gate on the final DOCX
-before calling the manuscript final (see "NOCS country names — scripted gate"). If the fetch fails, ask the user to paste the procedure — never work
-from memory, and never edit the manuscript outside the procedure's own rules.
+Whatever the procedure says, run the NOCS gate on the final DOCX (see "NOCS country
+names — scripted gate"). If the procedure file is missing, run `sync_from_github.py`;
+if that fails, ask the user to paste it. Never edit the manuscript outside the
+procedure's own rules. `--skip-final-check "<reason>"` exists for a document that has no
+labelled export (for example a translation); it is printed in the delivery folder and
+logged in `DECISIONS.md`, and Frans is told.
 
 ## Editor action vs author action
 
@@ -1187,6 +1200,7 @@ final DOCX. Item "final consolidated edited text" is the one people actually nee
 - [ ] Phase 9: DOCX produced by editor_tool round-trip import into the unedited source DOCX; import verification done; NOCS delivery gate passed on the exact delivered file (Apply 0, receipt saved with the delivery files); acronym delivery check clean (no undefined first use without `[EXPANSION NEEDED]` and an author row); [SPECIAL]-skipped edits and importer-reported paragraphs listed in the DOCX action sheet; post-edit audit flag list produced
 - [ ] Coverage check at intake: text boxes, multi-paragraph footnotes and other non-exported content listed with a plan; text boxes edited and written back to both copies
 - [ ] Word-file delivery audit on every delivered file: content and footnote check clean; no empty spacing paragraphs, bold or stray run formatting in running text; `docx_audit.py` Apply 0; every preflight "module not built" or DOCX-only rule has a recorded result (open 0); author rows consolidated and stale rows updated; workbooks rebuilt; re-gated; changed pages looked at; `DOCX_AUDIT_REPORT.md` written
+- [ ] Phase 10 final check run by Claude (independent subagent, JWGD procedure) on the exact delivered file; no Editor item open; `FINAL_CHECK_RECEIPT.md` written and verified by `package_delivery.py --final-check`; no document called ready, final or sent before this
 - [ ] Conflicts hit during the run noted in the technical review report
 - [ ] Editorial notes labelled; blockers separated from editorial fixes; no mandatory rule offered to the author as a choice
 
