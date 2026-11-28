@@ -88,7 +88,8 @@ At setup, after version 0, create the job's **live comment sheet**: a private cl
 - `_tools\series_defaults_check.py`: counts the detectable defaults in a DOCX.
 - `_tools\run_gates.py`: runs docx_audit, thv_scan, nocs_check, notes_scan, footnote gates, label check, sheet-quote check, acronym audit and heading map; writes `GATE_REPORT.md`.
 - `_tools\package_delivery.py`: `DELIVERY\<doc>\REF<epoch>_<name>_Edited.docx` and `_CommentSheet.xlsx`; refuses if the gate report is not clean.
-- Not yet built: port of `apply_phase9.py` to editor_tool v3.4 (copied as is; it loads v3.2) and the live-sheet renumber helper.
+- `_tools\apply_phase9.py`: Phase 9 for one document, ported to editor_tool v3.4 (28 Nov 2026): imports the edited v3.4 markdown, then applies the DOCX action sheet (INSERT, REORDER, DELETE, STYLE, NUMOFF, FOOTNOTE_SET, FOOTNOTE, TEXTBOX) by script. Tested on this job's version 0: every action landed; `[N]` labels now include content-control paragraphs. Footnote mapping was tested where the Word number equals the id: test it again on a file where they differ.
+- `_tools\sheet_renumber.py`: renumbers boxes, tables and figures in the comment-sheet rows after a renumbering (no chained replacements; "Box 6.1" untouched; "Boxes 6 and 7" listed for a manual check). Run it, then `sheet_quote_check.py`.
 
 ## Files kept
 

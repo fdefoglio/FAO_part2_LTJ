@@ -14,8 +14,21 @@ import argparse, os, re, shutil, sys, time
 a = argparse.ArgumentParser()
 a.add_argument('--doc', required=True); a.add_argument('--original', required=True); a.add_argument('--edited', required=True)
 a.add_argument('--sheet'); a.add_argument('--receipt'); a.add_argument('--gate'); a.add_argument('--epoch', type=int)
+a.add_argument('--final-check', help='FINAL_CHECK_RECEIPT.md written by final_check_receipt.py for exactly this --edited file (required)')
+a.add_argument('--skip-final-check', metavar='REASON', help='only for a document with no labelled export; recorded in the delivery folder')
 a.add_argument('--out', default='DELIVERY')
 a = a.parse_args()
+
+# decision 29 (28 Nov 2026): no delivery without the final check (JWGD procedure, Phase 10) on this exact file
+if not a.final_check and not a.skip_final_check:
+    sys.exit('Stopped: no final-check receipt. Run the final check (Phase 10) and pass --final-check FINAL_CHECK_RECEIPT.md.')
+if a.final_check:
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    from final_check_receipt import verify
+    ok, msg = verify(a.edited, a.final_check)
+    if not ok:
+        sys.exit(f'Stopped: {msg}.')
+    print(msg)
 
 if a.gate:
     ok = 'ALL CHECKED GATES PASS' in open(a.gate, encoding='utf-8').read()
@@ -31,9 +44,15 @@ if a.receipt:
     pairs.append((a.receipt, os.path.basename(a.receipt)))
 if a.gate:
     pairs.append((a.gate, 'GATE_REPORT.md'))
+if a.final_check:
+    pairs.append((a.final_check, 'FINAL_CHECK_RECEIPT.md'))
 for src, name in pairs:
     d = os.path.join(dest, name)
     if os.path.exists(d):
         sys.exit(f'Stopped: {d} exists; move it to backup\\ first.')
 for src, name in pairs:
     shutil.copy2(src, os.path.join(dest, name)); print('->', os.path.join(dest, name))
+if a.skip_final_check:
+    note = os.path.join(dest, 'FINAL_CHECK_SKIPPED.md')
+    open(note, 'w', encoding='utf-8').write(f'# Final check skipped\n\nReason: {a.skip_final_check}\n\nLog it in DECISIONS.md and tell Frans before sending.\n')
+    print('-> FINAL CHECK SKIPPED:', a.skip_final_check, '(logged in', note + ')')
