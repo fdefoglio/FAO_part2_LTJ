@@ -9,3 +9,7 @@ Scripts for the FAO guide edit (from the VGGT job, Nov 2026, made job-neutral on
 - `apply_phase9.py`: copied unchanged; it still loads editor_tool v3.2 and needs porting to v3.4.
 
 Not in this repository (fetch them, do not copy them here): the FAO style register and recommended-words JSON (`FAO-prompts`, `register/`), the NOCS export (`FAO-prompts`, `nocs/`; `run_gates.py` expects it at `tools\data\nocs_export_20261030.csv`), and `editor_tool.py` v3.4 (`conling-thesis-tools`, `thesis/`). `fao_styleguide.md` is in the root of this repository.
+
+## Keeping this PC up to date
+
+GitHub is the source of truth for the skills and scripts; a plugin copy goes stale. `python -I -X utf8 tools\sync_from_github.py` shows what differs (dry run); add `--apply` to update `C:\Users\User\.claude\skills\` (`fao-manuscript-editing`, `fao-pre-export-cleanup`) and `C:\Temp\Research-LE\_tools\`. Old copies go to `C:\Temp\Research-LE\_sync_backup\`. Remove any plugin copy of the same skills afterwards.
