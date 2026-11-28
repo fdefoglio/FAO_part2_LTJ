@@ -49,6 +49,8 @@ Add to `fao-pre-export-cleanup` (all keep the text; each gets a dry run, an appr
 
 Add to `fao-manuscript-editing`: `run_gates.py`, one command that runs `docx_audit`, `thv_scan`, `nocs_check` (body, footnotes, headers, text boxes), `acr_firstmention`, `footnote_check`, `notes_scan`, `heading_map`, `check_labels`, `sheet_quote_check` and writes `DELIVERY\GATE_REPORT.md` (Apply 0, weak openers 0, NOCS 0, quotes 0 not found). This replaces the mechanical half of the independent final-check agent.
 
+## Status 28 Nov 2026: A, B, C and D are built, tested and merged (series defaults, run_gates, version 0 formatting, package_delivery, apply_phase9 ported to v3.4, sheet_renumber). Still to test: FOOTNOTE_SET on a file where Word's footnote number differs from the id.
+
 ## C. Missing from `Research-LE\_tools`
 
 Not copied at setup because they sat in VGGT `WORK\`: `heading_map.py`, `notes_scan.py`, `apply_phase9.py` (loads editor_tool v3.2: needs porting to v3.4, then it applies DOCX action rows by script, VGGT item 29). `create_faoquote.py` (this job, decision 19) is also not in `_tools\`.

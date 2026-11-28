@@ -1,21 +1,28 @@
-"""Phase 9 for one document: editor_tool import, then the DOCX action sheet applied by script.
-Usage: python3 apply_phase9.py <base_headings.docx> <import.md> <action_sheet.tsv|-> <out_dir> <out_name>
-Anchors are resolved on the imported DOCX before anything moves. Labels [N] = top-level body paragraph N
-(as editor_tool exports them); T<k> = k-th top-level table. Writes <out_dir>/<out_name>.docx and a log."""
+r"""Phase 9 for one document: editor_tool import, then the DOCX action sheet applied by script.
+Usage: python -X utf8 apply_phase9.py <base_headings.docx> <import.md> <action_sheet.tsv|-> <out_dir> <out_name>
+Anchors are resolved on the imported DOCX before anything moves. Labels [N] = body paragraph N
+(as editor_tool v3.4 exports them, content-control paragraphs included); T<k> = k-th top-level table.
+Writes <out_dir>/<out_name>.docx and a log. Needs editor_tool v3.4 (EDITOR_TOOL_DIR, default D:\Git\conling-thesis-tools\thesis)."""
 import sys,os,re,csv,shutil,subprocess,copy
 import docx
 from docx.oxml.ns import qn
 from docx.oxml import OxmlElement
+# Ported to editor_tool v3.4 (28 Nov 2026, job FAO27112026): v3.4 only (path below or EDITOR_TOOL_DIR), import only a v3.4 export,
+# [N] and T<k> labels come from editor_tool's own numbering (content-control paragraphs included), [^N] is Word's own footnote number.
+import tempfile
+EDITOR_DIR=os.environ.get("EDITOR_TOOL_DIR",r"D:\Git\conling-thesis-tools\thesis")
+sys.path.insert(0,EDITOR_DIR); import editor_tool as ET
+for _s in (sys.stdout,sys.stderr): _s.reconfigure(encoding="utf-8",errors="replace")
 base,md,sheet,out,name=sys.argv[1:6]
 os.makedirs(out,exist_ok=True)
-J=os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-import tempfile
-tmp=tempfile.mkdtemp(dir=os.path.expanduser("~")); work=os.path.join(tmp,"_import_base.docx"); shutil.copy(base,work)
-r=subprocess.run(["python3",os.path.join(J,"editor_tool.py"),"--import",md,work],capture_output=True,text=True)
+head=open(md,encoding="utf-8-sig").read(600)
+assert "editor_tool v3.4 export" in head, "the markdown is not a v3.4 export: editor_tool 3.4 imports only 3.4 exports (re-export the base DOCX with v3.4)"
+tmp=tempfile.mkdtemp(dir=os.path.abspath(out),prefix="_import_work_"); work=os.path.join(tmp,"_import_base.docx"); shutil.copy(base,work)
+r=subprocess.run([sys.executable,"-X","utf8",os.path.join(EDITOR_DIR,"editor_tool.py"),"--import",md,work],capture_output=True,text=True,encoding="utf-8",errors="replace")
 log=[r.stdout.strip()+("\n"+r.stderr.strip() if r.stderr.strip() else "")]
 v1=work.replace(".docx","_v1.docx"); assert os.path.exists(v1),r.stdout+r.stderr
 d=docx.Document(v1); body=d.element.body
-P=[p._p for p in d.paragraphs]; T=[t._tbl for t in d.tables]
+P=[p._p for p in ET.body_paragraphs(d)]; T=[tbl for _,tbl in ET.body_tables(d)]
 from lxml import etree
 FN={}
 def fn_root():
@@ -139,10 +146,9 @@ for kind,a,text,style,num in plan:
                         hits+=1
         log.append(f"row {num}: {kind} replace {'OK' if hits else 'NOT FOUND'}: {old[:50]} -> {new[:50]}")
     elif kind=="FOOTNOTE_SET":
-        # [^N] is editor_tool's own footnote number (body paragraphs first, then table cells),
-        # not Word's reference order: take the id from editor_tool's map (fix 10 Nov 2026).
+        # [^N] is editor_tool's footnote number: in v3.4 it is Word's own number (v3.2 numbered body first, then table cells).
+        # Take the id from editor_tool's map, never from the order of w:footnote elements.
         if "seqmap" not in FN:
-            sys.path.insert(0,J); import editor_tool as ET
             ctx=ET.scan_document(docx.Document(v1),ET.read_footnotes_xml(v1))[0]
             FN["seqmap"]={seq:fid for fid,seq in ctx.fn_seq_map.items()}
         fid=FN["seqmap"][a]
