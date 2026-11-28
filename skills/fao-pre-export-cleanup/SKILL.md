@@ -89,6 +89,8 @@ The final-check prompt (`FAO_single_run_manuscript_procedure_JWGD.md`, Phase 10,
 
 ## Live comment sheet
 
+**Always build it in the same step as version 0, before the export and the quote, whether or not the quote is accepted.** An unused private page costs nothing and is deleted if the job does not happen.
+
 At setup, after version 0, create the job's **live comment sheet**: a private claude.ai artifact with Author, Editor and Archive tabs, following the CONLING comment-sheet standard (`C:\Temp\Research-LE\_tools\CONLING_CommentSheet_STANDARD.md`, or the live copy fetched in Phase 8). Copy the structure of the last FAO job's sheet (VGGT: https://claude.ai/artifact/MeERkAJsKGKTAVQXCFn831; read it first, copy structure only, never its rows). Seed it with the clean-up's author and editor items (numbering gaps, abbreviations list, held cases). Put its link in the job's `HANDOVER.md` and `PLAN.md` §1. From then on every author or editor row goes to the live sheet first; the TSV/XLSX files are exported from it at delivery.
 
 ## Shared pieces this skill relies on (all in `C:\Temp\Research-LE\`, and in the GitHub repo `fdefoglio/FAO_part2_LTJ`, branch `fao-pre-export-cleanup`)
