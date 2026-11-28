@@ -1,0 +1,11 @@
+{
+  "_note": "FAO profile for preflight_docx.py (pre-export clean-up). FAOSTYLE: thousands with a no-break space (§ large values), curly quotes, et al. italic (Appendix 2), en-GB proofing (Appendix: Word settings).",
+  "house": {"thousands_separator_char": " ", "curly_quotes": true},
+  "referencing": {"et_al_italic": true},
+  "references": {"expected": true},
+  "lists": {"abbreviations_heading": "^(Abbreviations|Acronyms|Abbreviations and acronyms)$"},
+  "scope": {
+    "acronym_units": {"summary": "^(Executive summary|Summary|Abstract)$", "chapter": "^Part \\d+"},
+    "protected_blocks": []
+  }
+}
