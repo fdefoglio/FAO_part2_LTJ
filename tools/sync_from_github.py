@@ -19,8 +19,21 @@ SKILLS = os.path.join(os.path.expanduser('~'), '.claude', 'skills')
 JOBS = r'C:\Temp\Research-LE'
 
 
+def _gh_token():
+    try:
+        import subprocess
+        r = subprocess.run(['gh', 'auth', 'token'], capture_output=True, text=True, timeout=15)
+        return r.stdout.strip() if r.returncode == 0 else ''
+    except Exception:
+        return ''
+
+
 def get(url):
-    req = urllib.request.Request(url, headers={'User-Agent': 'fao-sync'})
+    h = {'User-Agent': 'fao-sync'}
+    tok = os.environ.get('GITHUB_TOKEN') or _gh_token()
+    if tok and 'api.github.com' in url:
+        h['Authorization'] = 'Bearer ' + tok  # lifts the anonymous limit of 60 calls an hour
+    req = urllib.request.Request(url, headers=h)
     return urllib.request.urlopen(req, timeout=60).read()
 
 
