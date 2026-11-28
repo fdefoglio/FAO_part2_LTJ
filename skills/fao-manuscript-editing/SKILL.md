@@ -9,7 +9,9 @@ description: "The single FAO editing skill — complete house-style pipeline: FA
 
 **Word phase (Phase 9 onwards): `fao-word-phase`, always.** Once the edited text is imported into the DOCX, every fix Frans asks for in Word is one numbered round made with `word_round.py` (`WORK\WORD\v01`, `v02` …, record in `WORD_VERSIONS.md`). Load the `fao-word-phase` skill at Phase 9 without being asked. Never edit a delivered DOCX in place and never make a dated ad hoc copy.
 
-**Before Phase 0: version 0.** An author's DOCX is first cleaned with `fao-pre-export-cleanup` (empty paragraphs, spaces, quotes, heading promotions, bold, footnote format, run formatting), and only that version 0 is exported. Labels, the quote's preflight and LANG-EVAL, and every pass then refer to one export. Do not export the author's raw file.
+**Retro (Phase 11, always): tag every ruling in `DECISIONS.md` as `job`, `house` or `skill` when it is made, and log each `skill` row in `SKILL_CANDIDATES.md` at once; after the Phase 10 receipt an independent subagent proposes the skill patches, Frans answers by number, and they ship in one pull request. See "Phase 11".
+
+Before Phase 0: version 0.** An author's DOCX is first cleaned with `fao-pre-export-cleanup` (empty paragraphs, spaces, quotes, heading promotions, bold, footnote format, run formatting), and only that version 0 is exported. Labels, the quote's preflight and LANG-EVAL, and every pass then refer to one export. Do not export the author's raw file.
 
 A locked, multi-phase editorial pipeline for FAO information products. The output is a
 publication-ready manuscript plus an auditable trail separating what was fixed
@@ -1100,6 +1102,23 @@ procedure's own rules. `--skip-final-check "<reason>"` exists for a document tha
 labelled export (for example a translation); it is printed in the delivery folder and
 logged in `DECISIONS.md`, and Frans is told.
 
+### Phase 11 — Retro: carry what this job taught into the skills (decision 36, 28 Nov 2026)
+
+Rulings that live only in `DECISIONS.md` are lost to the next job: the skill never sees them, and Frans then pays for the same fixes again. Nothing runs in the background; this phase and the two rules below are the whole mechanism.
+
+**Rule A, tag every ruling when it is made.** Each row in `DECISIONS.md` carries a scope: `job` (this report only), `house` (all FAO reports; the client guide does not override it) or `skill` (a skill, tool, template or register must change). The model decides the tag when Frans rules, not at the end. Every `skill` row is also appended at once to `SKILL_CANDIDATES.md` in the job folder: date, decision number, what happened, the file to change (skill, tool or register) and the exact rule or code to add.
+
+**Rule B, repeated fixes count.** A fix type asked for three or more times (the same kind of bold, box, caption, cross-reference or spacing fix, in Word rounds or in the markdown) is a `skill` candidate even if Frans never called it general. `fao-word-phase` logs these as it goes.
+
+**Phase 11 itself, after the Phase 10 receipt and before the job is called closed:**
+
+1. Start an independent subagent (a fresh agent, not the one that did the edit). Give it `DECISIONS.md`, `PLAN.md` §7, `WORD_VERSIONS.md`, the `vNN_ops_log.tsv` files, the comment-sheet rows (author, editor, archive), `SKILL_CANDIDATES.md` and the current text of `fao-manuscript-editing`, `fao-pre-export-cleanup`, `fao-word-phase`, `tools/` and the style register.
+2. It reads for: every `job` or untagged ruling that is really `house` or `skill`; every fix that took more than one round or more than one attempt (and why); every check Frans found by eye that no script or skill rule catches; every rule in the skills that this job contradicted or that stayed unused.
+3. It returns one numbered table: `# | Scope | What happened (one line, with the decision or version number) | File to change | Exact patch (rule text or code outline)`. At most one row per patch. It changes no file.
+4. Claude shows that table to Frans in the reply format of `CLAUDE.md` (status line, table, answer by number). Nothing is applied without his answer.
+5. Approved patches go into the skills, tools and templates in one branch and one pull request against `main`; after the merge, `sync_from_github.py --apply`. Record the numbers and the PR in `DECISIONS.md`; rows not approved stay in `SKILL_CANDIDATES.md` marked "declined" with the date.
+6. The handover says "Retro (Phase 11): not run / done, PR <n>". A job is not called closed while it says "not run".
+
 ## Editor action vs author action
 
 **Fix editorially, do not report:** spelling variants, en-dash type and spacing,
@@ -1205,6 +1224,7 @@ final DOCX. Item "final consolidated edited text" is the one people actually nee
 - [ ] Coverage check at intake: text boxes, multi-paragraph footnotes and other non-exported content listed with a plan; text boxes edited and written back to both copies
 - [ ] Word-file delivery audit on every delivered file: content and footnote check clean; no empty spacing paragraphs, bold or stray run formatting in running text; `docx_audit.py` Apply 0; every preflight "module not built" or DOCX-only rule has a recorded result (open 0); author rows consolidated and stale rows updated; workbooks rebuilt; re-gated; changed pages looked at; `DOCX_AUDIT_REPORT.md` written
 - [ ] Phase 10 final check run by Claude (independent subagent, JWGD procedure) on the exact delivered file; no Editor item open; `FINAL_CHECK_RECEIPT.md` written and verified by `package_delivery.py --final-check`; no document called ready, final or sent before this
+- [ ] Phase 11 retro run (independent subagent): every `skill` and `house` ruling and every fix repeated three times or more is in the table Frans answered; approved patches merged to `main` and synced; handover says "Retro: done, PR <n>"
 - [ ] Conflicts hit during the run noted in the technical review report
 - [ ] Editorial notes labelled; blockers separated from editorial fixes; no mandatory rule offered to the author as a choice
 

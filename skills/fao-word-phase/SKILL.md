@@ -16,6 +16,7 @@ The markdown master is only for editing. After the Phase 9 import, the DOCX is w
 5. **Every round runs the gates** (`run_gates.py`) on the new version and logs one row in `WORD_VERSIONS.md` (parent, what, text changes, structure, gate result, hash). A round that leaves a gate open is reported as open, not as done.
 6. **The delivered file is the last version whose gates are clean and whose Phase 10 final check passed.** Call `package_delivery.py` on that version only. Any later round makes a new version, and Phase 10 runs again on it (the receipt is bound to the file's hash).
 7. **Ruling sheet.** After a round, put what changed (`word_round.py diff vNN-1 vNN`) and what is still open in one numbered table. Frans answers by number; the next round is made once.
+8. **Feed the retro.** When a round makes a kind of fix that an earlier round already made (the third time at the latest), add a line to `SKILL_CANDIDATES.md` in the job folder: the fix type, the version numbers, and whether it should become a catalogue row or a new step. Also add a line whenever a trap not listed below cost an extra round. The Phase 11 retro in `fao-manuscript-editing` reads this file; do not leave it for the end.
 
 ## Commands (from the job folder)
 
