@@ -1,11 +1,13 @@
 ---
 name: "fao-manuscript-editing"
-description: "The single FAO editing skill — complete house-style pipeline: FAOSTYLE rule-register preflight, LANG-EVAL, locked passes (001NM1, 001NM2, 001NM2B, 001NM3, 001WRR, 002ThV), author–date citation validation and gap analysis, references rectification, CONLING comment sheets, editor_tool DOCX round-trip, and the NOCS gate at edit and delivery. Use whenever the user loads any fao_* preset (fao_editor1, fao_editor2, fao_citation_agent, fao_project_manager_v2), mentions a pass code, hands over or starts an FAO manuscript edit, or asks for FAOSTYLE checking, acronym or abbreviation definition, a preflight, heading structure or hierarchy, bold text that should be headings, NOCS country names, sentence-length or repetition scanning, weak openers (This/These/There + verb), citation validation, gaps or density, LANG-EVAL, references rectification, comment sheets (including tidying the author comment sheet), the author action checklist or editor_tool export/import."
+description: "The single FAO editing skill — complete house-style pipeline: FAOSTYLE rule-register preflight, LANG-EVAL, locked passes (001NM1, 001NM2, 001NM2B, 001NM3, 001WRR, 002ThV), author–date citation validation and gap analysis, references rectification, CONLING comment sheets, editor_tool DOCX round-trip, and the NOCS gate at edit and delivery. Use whenever the user loads any fao_* preset (fao_editor1, fao_editor2, fao_citation_agent, fao_project_manager_v2), mentions a pass code, hands over or starts an FAO manuscript edit, or asks for FAOSTYLE checking, acronym or abbreviation definition, a preflight, heading structure or hierarchy, bold text that should be headings, NOCS country names, sentence-length or repetition scanning, weak openers (This/These/There + verb), citation validation, gaps or density, LANG-EVAL, references rectification, comment sheets (including tidying the author comment sheet), the author action checklist or editor_tool export/import. From Phase 9 onwards every fix in the Word file is a numbered round made by the fao-word-phase skill (applied automatically, never by hand)."
 ---
 
 # FAO manuscript editing — master pipeline
 
 **Source of truth (28 Nov 2026).** This skill, `fao-pre-export-cleanup` and the scripts live in GitHub, `fdefoglio/FAO_part2_LTJ` (`skills/`, `tools/`, `docs/`). A plugin copy goes stale. At the start of a job run `python tools/sync_from_github.py` (from the repository, or fetched with curl from raw.githubusercontent.com) to bring `C:\Users\User\.claude\skills\` and `C:\Temp\Research-LE\_tools\` up to date, and use the user-level skills, not a plugin copy. Fix a skill or script in the repository, never in a plugin cache.
+
+**Word phase (Phase 9 onwards): `fao-word-phase`, always.** Once the edited text is imported into the DOCX, every fix Frans asks for in Word is one numbered round made with `word_round.py` (`WORK\WORD\v01`, `v02` …, record in `WORD_VERSIONS.md`). Load the `fao-word-phase` skill at Phase 9 without being asked. Never edit a delivered DOCX in place and never make a dated ad hoc copy.
 
 **Before Phase 0: version 0.** An author's DOCX is first cleaned with `fao-pre-export-cleanup` (empty paragraphs, spaces, quotes, heading promotions, bold, footnote format, run formatting), and only that version 0 is exported. Labels, the quote's preflight and LANG-EVAL, and every pass then refer to one export. Do not export the author's raw file.
 
@@ -982,6 +984,8 @@ standard's categories, tone rules and the build/return/finalisation workflow are
 in `references/comment-sheet.md`.
 
 ### Phase 9 — DOCX handoff (editor_tool round-trip) + post-edit audit
+
+> **Required: `fao-word-phase`.** After the import below passes its checks, run `word_round.py start` on the imported DOCX and make every later change in Word a round (`word_round.py round`). Load `fao-word-phase` now. Phase 10 runs on the last clean version.
 
 Deliver the near-final DOCX by importing the rectified labeled markdown into the
 unedited source DOCX kept since Phase 0 (`<MS>_headings.docx` when Phase 0a promoted
