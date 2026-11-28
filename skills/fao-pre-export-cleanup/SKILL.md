@@ -91,6 +91,8 @@ The final-check prompt (`FAO_single_run_manuscript_procedure_JWGD.md`, Phase 10,
 
 **Always build it in the same step as version 0, before the export and the quote, whether or not the quote is accepted.** An unused private page costs nothing and is deleted if the job does not happen.
 
+**Row labels for chat.** Every row shows its row ID under Position (`au001`, `au002` for the Author sheet, `ed001`, `ed002` for the Editor sheet, as in the Tau sheet), so Frans and Claude can name a row ("ed014"). New rows get the next number, and IDs are never reused: the Archive is counted too. Seed the first rows with these IDs and use the same code for `newId` and the `.rid` line as in the Tau sheet.
+
 At setup, after version 0, create the job's **live comment sheet**: a private claude.ai artifact with Author, Editor and Archive tabs, following the CONLING comment-sheet standard (`C:\Temp\Research-LE\_tools\CONLING_CommentSheet_STANDARD.md`, or the live copy fetched in Phase 8). Copy the structure of the last FAO job's sheet (VGGT: https://claude.ai/artifact/MeERkAJsKGKTAVQXCFn831; read it first, copy structure only, never its rows). Seed it with the clean-up's author and editor items (numbering gaps, abbreviations list, held cases). Put its link in the job's `HANDOVER.md` and `PLAN.md` §1. From then on every author or editor row goes to the live sheet first; the TSV/XLSX files are exported from it at delivery.
 
 ## Shared pieces this skill relies on (all in `C:\Temp\Research-LE\`, and in the GitHub repo `fdefoglio/FAO_part2_LTJ`, branch `fao-pre-export-cleanup`)
