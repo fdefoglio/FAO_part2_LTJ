@@ -27,12 +27,24 @@ def paras(d): return list(d.element.body.iter(W))
 def replace(p,old,new):
     ts=own_ts(p); s=''.join(t.text or '' for t in ts); i=s.find(old)
     if i<0: return 0
-    j=i+len(old); pos=0; first=True
+    j=i+len(old)
+    # The new text goes into the run that holds the first non-space character of `old`, not into the run of a
+    # leading space (30 Nov 2026, FAO27112026: " Author" lost its bold when the space sat in a plain run).
+    # Leading whitespace shared by old and new stays where it is.
+    ws=len(old)-len(old.lstrip())
+    if ws<len(old):
+        k=0
+        while k<ws and k<len(new) and new[k]==old[k]: k+=1
+        i+=k; new=new[k:]
+        anchor=i+(ws-k)
+    else:
+        anchor=i
+    pos=0; done=False
     for t in ts:
         tx=t.text or ''; a,b=pos,pos+len(tx); pos=b
         if b<=i or a>=j: continue
         lo=max(i,a)-a; hi=min(j,b)-a
-        if first: t.text=tx[:lo]+new+tx[hi:]; first=False
+        if not done and a<=anchor<b: t.text=tx[:lo]+new+tx[hi:]; done=True
         else: t.text=tx[:lo]+tx[hi:]
         t.set('{http://www.w3.org/XML/1998/namespace}space','preserve')
     return 1
@@ -174,9 +186,10 @@ def run(src,dst,ops,log):
         elif o['op']=='move_after':
             dest=[p for p in paras(d) if re.search(o['dest'],text(p))]
             src_p=ps[0]; pf=next(p for p in paras(d) if re.search(o['pPr_from'],text(p)))
+            new_ppr=pf.find(qn('w:pPr')); new_ppr=copy.deepcopy(new_ppr) if new_ppr is not None else None  # copy first: pPr_from may be the moved paragraph (30 Nov 2026)
             old=src_p.find(qn('w:pPr'))
             if old is not None: src_p.remove(old)
-            src_p.insert(0,copy.deepcopy(pf.find(qn('w:pPr'))))
+            if new_ppr is not None: src_p.insert(0,new_ppr)
             dest[0].addnext(src_p); n=1 if len(ps)==1 and len(dest)==1 else 0
         exp=o.get('expect',1); st='OK' if n==exp else 'MISMATCH'
         if n!=exp: ok=False
