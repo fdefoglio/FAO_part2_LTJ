@@ -7,7 +7,7 @@ Usage: python3 docx_audit.py <edited.docx> [--name Guide] [--out findings.tsv]
 Writes a TSV of findings (rule, module, action, where, finding, suggestion) and prints a summary.
 Action: Apply = editorial fix; Verify = editor decision; Author = author row; Info = report only.
 """
-import sys, re, zipfile, argparse, collections, csv, unicodedata
+import sys, re, zipfile, argparse, collections, csv, unicodedata, json, os
 from lxml import etree
 
 W = '{http://schemas.openxmlformats.org/wordprocessingml/2006/main}'
@@ -917,8 +917,190 @@ class Audit:
                          f'{kind} titles differ: most are {", ".join(main)}; different: {"; ".join(odd)[:220]}',
                          'Give all titles of this kind one size and weight (keep colours that follow the background).')
 
+    # ------------------------------------------------------------ FAO27112026 retro rows 15-17 (30 Nov 2026)
+    def retro_checks(self):
+        """Rows 15-17 of the FAO27112026 retro. Exact checks are Apply; checks that need a reader are Verify."""
+        self.mark('PUN-5_9_1-004 PUN-5_9_1-005 SPL-4-009 WRD-A2-list QUO-5_10-001 PAR-elements TAB-col-stop REP-sentence '
+                  'HDG-empty BRK-page-sentence', 'retro_checks')
+        body = [p for p in self.paras if not self.refsec[id(p)] and id(p) not in self.front
+                and not p.style.lower().startswith('toc')]
+        MARK = re.compile(r'^\s*(?:[•▪◦·●○■□➢►\-–—*]\s+|\(?[a-z]\)\s+|\(?[ivx]{1,4}\)\s+|\d{1,2}[.)]\s+)')
+
+        # row 15 (§5.9.1): fragment items lower case; item paragraphs typed by hand with no list style
+        groups, cur = [], []
+        for p in self.paras:
+            if p.numbered and p.text and not p.heading and not self.refsec[id(p)]:
+                if cur and cur[-1].where != p.where: groups.append(cur); cur = []
+                cur.append(p)
+            elif p.text:
+                if cur: groups.append(cur); cur = []
+        if cur: groups.append(cur)
+        # unstyled lists: a run of paragraphs ending ";" ("; and", "; or"), closed by one ending "."
+        SEMI = re.compile(r';(?:\s+(?:and|or))?$')
+        styled = {id(p) for g in groups for p in g}
+        k = 0
+        while k < len(body):
+            j = k
+            while j < len(body) and body[j].text and not body[j].heading and id(body[j]) not in styled \
+                    and body[j].where == body[k].where and SEMI.search(body[j].text.strip()):
+                j += 1
+            if j - k >= 2:
+                last = [body[j]] if j < len(body) and body[j].where == body[k].where and not body[j].heading and body[j].text.strip().endswith('.') \
+                    and len(body[j].text.split()) <= 40 else []
+                g = body[k:j] + last
+                groups.append(g)
+                self.add('PUN-5_9_1-005', 'list_format', 'Verify', g[0].where,
+                         f'{len(g)} list items with no list style: "{g[0].text[:50]}"', 'Apply the list style so the items behave as a list.')
+                k = j + len(last)
+            else:
+                k += 1
+        PROPER = re.compile(r'^(?:[A-Z][A-Z0-9&\-]+\b|[A-Z][\w’\-]+\s+(?:[A-Z][\w’\-]+|of|and|for)\s|(?:I|FAO|UN)\b)')
+        for g in groups:
+            items = [p.text.strip() for p in g]
+            if len(items) < 2: continue
+            semi = [t for t in items[:-1] if SEMI.search(t)]
+            if len(semi) == len(items) - 1:        # a ";" list: fragments, FAOSTYLE §5.9.1
+                caps = [t for t in items if t[:1].isupper() and not PROPER.match(t)]
+                if caps:
+                    self.add('PUN-5_9_1-004', 'list_format', 'Apply', g[0].where,
+                             f'List items ending ";" start with a capital ({len(caps)} of {len(items)}): "{caps[0][:50]}"',
+                             'FAOSTYLE §5.9.1: fragment items start lower case; items that are sentences take a full stop instead.')
+                if not re.search(r';\s+(?:and|or)$', items[-2]):
+                    self.add('PUN-5_9_1-004', 'list_format', 'Apply', g[-2].where, f'Item before the last does not end "; and" / "; or": "…{items[-2][-40:]}"')
+                if not items[-1].endswith('.'):
+                    self.add('PUN-5_9_1-004', 'list_format', 'Verify', g[-1].where, f'Last list item does not end with a full stop: "…{items[-1][-40:]}"')
+            sentences = all(re.search(r'[.!?]["”’)]?$', t) and len(t.split()) > 6 for t in items)
+            frag = [t for t in items if len(t.split()) > 3 and not re.search(r'[.!?]["”’)]?$', t[:-1] if t.endswith((';', '.')) else t)]
+            if not sentences and len(frag) == len(items):
+                up = [t for t in items if t[:1].isupper() and not re.match(r'^[A-Z][A-Za-z]*[A-Z]|^[A-Z]\w+\s+[A-Z]', t)]
+                if up and len(up) < len(items):
+                    self.add('PUN-5_9_1-004', 'list_format', 'Verify', g[0].where,
+                             f'Fragment list mixes capitals and lower case ({len(up)} of {len(items)} capitalized): "{up[0][:50]}"',
+                             'FAOSTYLE §5.9.1: fragment items start lower case and end with ";", "; and" before the last.')
+        run = []
+        for p in body + [None]:
+            if p is not None and p.text and not p.numbered and not p.heading and MARK.match(p.text):
+                if run and run[-1].where != p.where:
+                    run = []
+                run.append(p); continue
+            if len(run) >= 2:
+                self.add('PUN-5_9_1-005', 'list_format', 'Verify', run[0].where,
+                         f'{len(run)} item paragraphs typed by hand, no list style: "{run[0].text[:50]}"',
+                         'Apply the list style (bullets or numbering) so the items behave as a list.')
+            run = []
+
+        # row 16 (a): minority form of a word pair (spaced, hyphenated or closed) where one form clearly dominates
+        txt = ' '.join(p.text for p in body) + ' ' + ' '.join(t for _, _, t in self.footnotes)
+        low = ' '.join(p.text for p in body).lower()       # body, tables, boxes; notes cite titles, so they are left out here
+        hy = collections.Counter(re.findall(r"(?<![\w\-])([a-z]{3,})-([a-z]{3,})(?![\w\-])", low))
+        ATTR = r'\s+(?:(?:and|or)\s+[a-z]+-[a-z]+|(?!(?:and|or|is|are|was|were|that|which|in|of|for|to|with|by|as|at|on|from)\b)[a-z]{3,})'
+        for (a, b), nh in hy.items():
+            ns = len(re.findall(rf'(?<![\w\-]){a}[ \u00a0]{b}(?![\w\-])', low)); nc = len(re.findall(rf'\b{a}{b}\b', low))
+            forms = sorted([(nh, f'{a}-{b}'), (ns, f'{a} {b}'), (nc, f'{a}{b}')], reverse=True)
+            (n1, f1), (n2, f2) = forms[0], forms[1]
+            if {f1, f2} == {f'{a}-{b}', f'{a} {b}'} and f2 == f'{a}-{b}' and all(
+                    re.match(ATTR, low[m.end():m.end() + 40]) for m in re.finditer(rf'(?<![\w\-]){a}-{b}(?![\w\-])', low)):
+                continue   # hyphenated only before a noun, open as a noun: FAOSTYLE pattern, not a minority form
+            if n2 and n1 >= 5 * n2 and n2 <= 3:
+                self.add('SPL-4-009', 'consistency', 'Verify', 'text', f'Minority form "{f2}" ({n2}) against "{f1}" ({n1})',
+                         'Use the majority form unless the minority one is a different part of speech (open noun, hyphenated modifier).')
+        # row 16 (b): Appendix 2 wrong forms (fao_recommended_words.json beside this script, when present)
+        wl = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'fao_recommended_words.json')
+        if os.path.exists(wl):
+            R = json.load(open(wl, encoding='utf-8')).get('rules', [])
+            heads = {(r.get('headword') or '').lower() for r in R if r.get('entry_type') == 'form' and r.get('headword') and ' ' not in r['headword']}
+            for r in R:
+                for pair in ((r.get('check') or {}).get('pairs') or []) if (r.get('check') or {}).get('method') == 'wordlist' else []:
+                    wrong, right = pair[0], pair[1]
+                    n = len(re.findall(rf'(?<![\w\-]){re.escape(wrong)}(?![\w\-])', txt, re.I))
+                    if n:
+                        self.add('WRD-A2-list', 'recommended_words', 'Apply' if r.get('kind') == 'mandatory' else 'Verify', 'text',
+                                 f'"{wrong}" ×{n}: Appendix 2 has "{right}" ({r["id"]})')
+            seen = set()
+            for w in re.findall(r"\b[a-z]+(?:[- ][a-z]+)?\b", low):
+                j = w.replace('-', '').replace(' ', '')
+                alt = 'agri' + j[4:] if j.startswith('agro') else None
+                hit = j if (j in heads and w != j and len(j) >= 7) else alt if alt in heads else None
+                if hit and w not in seen and w != hit:
+                    seen.add(w)
+                    n = len(re.findall(rf'\b{re.escape(w)}\b', low))
+                    self.add('WRD-A2-list', 'recommended_words', 'Verify', 'text', f'"{w}" ×{n}: Appendix 2 form is "{hit}"')
+        # row 16 (c): single quotation marks as the main quotation marks (FAOSTYLE §5.10)
+        n1 = 0; ex = ''
+        for p in body:
+            t = p.text
+            for m in re.finditer(r'(?:(?<=^)|(?<=[\s(\[—–]))‘([^’]{2,}?)’(?=[\s.,;:!?)\]—–]|$)', t):
+                before = t[:m.start()]
+                if before.count('“') > before.count('”'): continue   # a quotation inside a quotation
+                n1 += 1; ex = ex or m.group(0)[:50]
+        if n1:
+            self.add('QUO-5_10-001', 'quotation_marks', 'Verify', 'text', f'{n1} quotation(s) in single marks outside double ones, e.g. {ex}',
+                     'FAOSTYLE §5.10: double quotation marks; single only inside a quotation.')
+
+        # row 17 (a): paragraphs that open the same way but differ in style or wording
+        lab = collections.defaultdict(set)
+        for p in body:
+            m = re.match(r'^([A-Z][\w’\-]*(?: [\w’\-]+){0,3}):\s', p.text)
+            if m and not p.numbered:
+                label = re.sub(r'\b(\d+(?:\.\d+)*|[A-Z]|[IVX]+)$', 'N', m.group(1))   # "Step 1" and "Step 2" are one form
+                lab[label.split()[0].lower()].add((label, p.style, bool(p.runs and p.runs[0][1]), bool(p.runs and p.runs[0][2])))
+        for k, v in lab.items():
+            if len({x[0] for x in v}) > 1 or len({x[1:] for x in v}) > 1:
+                self.add('PAR-elements', 'parallel_elements', 'Verify', 'body',
+                         'Same opening, different form: ' + '; '.join(sorted({f'"{x[0]}:" ({x[1]}{", bold" if x[2] else ""}{", italic" if x[3] else ""})' for x in v}))[:250])
+        short = collections.defaultdict(set)
+        for p in body:
+            w = p.text.split()
+            if 2 <= len(w) <= 15 and not p.text.endswith(('.', ':', ';')) and not p.numbered and '/table' not in p.where:
+                italic = all(r[2] for r in p.runs if r[0].strip()) if p.runs else False
+                short[' '.join(w[:2]).lower()].add((p.style, italic))
+        for k, v in short.items():
+            if len(v) > 1 and any(s.lower().startswith('heading') for s, _ in v) and not re.match(r'^(table|figure|box|map|annex)\b', k):
+                self.add('PAR-elements', 'parallel_elements', 'Verify', 'body',
+                         f'Titles starting "{k}" in different forms: ' + ', '.join(sorted(f'{s}{" italic" if i else ""}' for s, i in v)))
+        # row 17 (b): table columns where sentence cells disagree on the full stop
+        for it in self.items:
+            if not (isinstance(it, tuple) and it[0] == 'TABLE_START'): continue
+            tbl = it[2]; cols = collections.defaultdict(list)
+            for r in tbl.findall(W + 'tr')[1:]:
+                for c, tc in enumerate(r.findall(W + 'tc')):
+                    t = ' '.join(''.join(x.text or '' for x in q.iter(W + 't')) for q in tc.findall(W + 'p')).strip()
+                    if len(t.split()) >= 6 and t[:1].isupper(): cols[c].append(t)
+            for c, ts in cols.items():
+                stop = sum(1 for t in ts if re.search(r'[.!?]["”’)]?$', t))
+                if 0 < stop < len(ts) and len(ts) >= 3:
+                    self.add('TAB-col-stop', 'table_cells', 'Verify', f'table {it[1]}',
+                             f'Column {c + 1}: {stop} of {len(ts)} sentence cells end with a full stop', 'One pattern per column.')
+        # row 17 (c): a sentence of 12 or more words repeated word for word
+        sc = collections.Counter()
+        for p in body:
+            for s in re.split(r'(?<=[.!?])\s+', p.text):
+                if len(s.split()) >= 12: sc[' '.join(s.split())] += 1
+        for s, n in sc.items():
+            if n > 1:
+                self.add('REP-sentence', 'repetition', 'Verify', 'text', f'Sentence repeated {n}×: "{s[:90]}"')
+        # row 17 (d): empty paragraph with a heading style (table cells and text boxes included)
+        for p in self.paras:
+            if p.heading and not p.text and not p.drawing and not ''.join(x.text or '' for x in p.el.iter(W + 't')).strip():
+                self.add('HDG-empty', 'heading_styles', 'Apply', p.where, f'Empty paragraph in {p.style}', 'Delete it or set it to Normal: it shows in the ToC.')
+        # row 17 (e): a manual page break inside a sentence
+        for k, p in enumerate(self.paras):
+            brs = [b for b in p.el.iter(W + 'br') if b.get(W + 'type') == 'page']
+            if not brs or not p.text: continue
+            before = []
+            for x in p.el.iter(W + 't', W + 'br'):
+                if x is brs[0]: break
+                if x.tag == W + 't': before.append(x.text or '')
+            before = ''.join(before).rstrip()
+            after = p.text[len(before.strip()):].strip() if before else ''
+            nxt = self.paras[k + 1].text if k + 1 < len(self.paras) else ''
+            mid = before and not re.search(r'[.!?:;]["”’)]?$', before) and (after[:1].islower() or (not after and nxt[:1].islower()))
+            if mid:
+                self.add('BRK-page-sentence', 'page_breaks', 'Apply', p.where, f'Page break inside a sentence: "…{before[-50:]}"',
+                         'Remove the break and join the parts (para_ops join_next).')
+
     def run(self):
-        for f in (self.elements, self.citations, self.formatting, self.headings, self.lists, self.notes, self.consistency, self.references, self.settings_toc, self.visibility, self.run_format, self.footnote_format, self.delivery_extras, self.appendix2_italics, self.placeholders, self.unnumbered_boxes, self.title_format):
+        for f in (self.elements, self.citations, self.formatting, self.headings, self.lists, self.notes, self.consistency, self.references, self.settings_toc, self.visibility, self.run_format, self.footnote_format, self.delivery_extras, self.appendix2_italics, self.placeholders, self.unnumbered_boxes, self.title_format, self.retro_checks):
             f()
         return self
 
