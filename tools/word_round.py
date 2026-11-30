@@ -29,7 +29,8 @@ comments), paragraph-level text diff, then run_gates.py on the new version. A gu
 Gate inputs come from job_config.json "gates" (paths relative to the job folder), so footnote_check, check_labels and
 sheet_quote_check run in every round:
   "gates": {"original": "WORK\\REF<epoch>_x.docx", "master": "WORK\\x_final.md", "source_md": "WORK\\x_for_ai.md",
-            "sheet": "WORK\\<job>_CommentSheet_AUTHOR.tsv", "top": "Heading 1"}
+            "sheet": "WORK\\<job>_CommentSheet_AUTHOR.tsv", "top": "Heading 1",
+            "series_verified": "WORK\\series_verified.txt"}   (optional: S2/S9 hits Frans has decided, one per line)
 A key left out is reported and its gate is SKIPPED. "top" falls back to chapter_style[main_folder].
 Headings: every heading whose text changed is printed and logged; update the author row "Headings reworded (for
 information)" (series default S7) in the same round.
@@ -131,10 +132,13 @@ def gate_args(job):
     g = cfg.get('gates', {}) or {}
     top = g.get('top') or (cfg.get('chapter_style') or {}).get(cfg.get('main_folder', ''), '')
     args, missing = [], []
-    for key, flag in (('original', '--original'), ('master', '--master'), ('source_md', '--source-md'), ('sheet', '--sheet')):
+    for key, flag in (('original', '--original'), ('master', '--master'), ('source_md', '--source-md'), ('sheet', '--sheet'),
+                      ('series_verified', '--series-verified')):
         v = g.get(key)
         if not v:
-            missing.append(key); continue
+            if key != 'series_verified':
+                missing.append(key)
+            continue
         v = v if os.path.isabs(v) else os.path.join(job, v)
         if not os.path.exists(v):
             missing.append(f'{key} (not found: {v})'); continue
