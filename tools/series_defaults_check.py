@@ -72,4 +72,4 @@ if a.hits:
         for s in sent_ab:
             h.write('S9\t' + ' '.join(s.split()) + '\n')
 hits = [f'{i} {n}' for i, w, n, _ in rows if n and i in ('S1', 'S2', 'S4', 'S8', 'S9', 'S14')]
-print('Series defaults: confirm S1–S22 as for VGGT. Counts to fix under them: ' + (', '.join(hits) or 'none') + f'. Details: {a.out}')
+print('Series defaults: confirm S1–S24 (FAO_series_defaults.md). Counts to fix under them: ' + (', '.join(hits) or 'none') + f'. Details: {a.out}')

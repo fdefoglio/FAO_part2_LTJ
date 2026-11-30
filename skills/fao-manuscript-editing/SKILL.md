@@ -1,6 +1,6 @@
 ---
 name: "fao-manuscript-editing"
-description: "The single FAO editing skill — complete house-style pipeline: FAOSTYLE rule-register preflight, LANG-EVAL, locked passes (001NM1, 001NM2, 001NM2B, 001NM3, 001WRR, 002ThV), author–date citation validation and gap analysis, references rectification, CONLING comment sheets, editor_tool DOCX round-trip, and the NOCS gate at edit and delivery. Use whenever the user loads any fao_* preset (fao_editor1, fao_editor2, fao_citation_agent, fao_project_manager_v2), mentions a pass code, hands over or starts an FAO manuscript edit, or asks for FAOSTYLE checking, acronym or abbreviation definition, a preflight, heading structure or hierarchy, bold text that should be headings, NOCS country names, sentence-length or repetition scanning, weak openers (This/These/There + verb), citation validation, gaps or density, LANG-EVAL, references rectification, comment sheets (including tidying the author comment sheet), the author action checklist or editor_tool export/import. From Phase 9 onwards every fix in the Word file is a numbered round made by the fao-word-phase skill (applied automatically, never by hand)."
+description: "The single FAO editing skill — complete house-style pipeline: FAOSTYLE rule-register preflight, LANG-EVAL, locked passes (001NM1, 001NM2, 001NM2B, 001NM3, 001WRR, 002ThV), author–date citation validation and gap analysis, references rectification, CONLING comment sheets, editor_tool DOCX round-trip, and the NOCS gate at edit and delivery. Use whenever the user loads any fao_* preset (fao_editor1, fao_editor2, fao_citation_agent, fao_project_manager_v2), mentions a pass code, hands over or starts an FAO manuscript edit, or asks for FAOSTYLE checking, acronym or abbreviation definition, a preflight, heading structure or hierarchy, bold text that should be headings, NOCS country names, sentence-length or repetition scanning, weak openers (This/These/There + verb), citation validation, gaps or density, LANG-EVAL, references rectification, comment sheets (including tidying the author comment sheet), the author action checklist or editor_tool export/import. From Phase 9 onwards every fix in the Word file is a numbered round made by the fao-word-phase skill (applied automatically, never by hand). The whole job runs in one straight Opus session through this skill, with no subagents."
 ---
 
 # FAO manuscript editing — master pipeline
@@ -9,7 +9,9 @@ description: "The single FAO editing skill — complete house-style pipeline: FA
 
 **Word phase (Phase 9 onwards): `fao-word-phase`, always.** Once the edited text is imported into the DOCX, every fix Frans asks for in Word is one numbered round made with `word_round.py` (`WORK\WORD\v01`, `v02` …, record in `WORD_VERSIONS.md`). Load the `fao-word-phase` skill at Phase 9 without being asked. Never edit a delivered DOCX in place and never make a dated ad hoc copy.
 
-**Retro (Phase 11, always): tag every ruling in `DECISIONS.md` as `job`, `house` or `skill` when it is made, and log each `skill` row in `SKILL_CANDIDATES.md` at once; after the Phase 10 receipt an independent subagent proposes the skill patches, Frans answers by number, and they ship in one pull request. See "Phase 11".
+**One straight Opus session, no subagents (decisions 41, 42, 47, 57, 57a; FAO27112026).** The whole job runs in one Opus session at High effort, through this skill, phase by phase. Do not hand passes, checks or reads to subagents: on this machine agents asked for Opus ran on Sonnet or Haiku, and two edit runs had to be voided. The independent checks (the Phase 10 final check and the Phase 11 retro) run in a **fresh Opus session that Frans starts** and that did not do the edit; it writes findings only, and the job session fixes them and writes the receipt.
+
+**Retro (Phase 11, always): tag every ruling in `DECISIONS.md` as `job`, `house` or `skill` when it is made, and log each `skill` row in `SKILL_CANDIDATES.md` at once; after the Phase 10 receipt a fresh Opus session started by Frans proposes the skill patches, Frans answers by number, and they ship in one pull request. See "Phase 11".
 
 Before Phase 0: version 0.** An author's DOCX is first cleaned with `fao-pre-export-cleanup` (empty paragraphs, spaces, quotes, heading promotions, bold, footnote format, run formatting), and only that version 0 is exported. Labels, the quote's preflight and LANG-EVAL, and every pass then refer to one export. Do not export the author's raw file.
 
@@ -43,28 +45,29 @@ logged edit refers to the text it was applied to. Running two passes over the
 same text at once would produce competing edits on the same sentences and
 break the audit trail. Do not parallelize passes.
 
-What may run in parallel is independent work, for example through subagents:
-- separate documents of one job (a main text and its annexes, or several
-  papers), each running the whole sequence. Do this only after the
-  series-wide decisions are settled (Phase 0b), so that every document
-  applies the same choices;
-- read-only work on the source: the preflight and LANG-EVAL of different
-  documents;
-- a final independent check by an agent that did not do the edit. It
-  compares labels, the NOCS gate, word-count drift and a sample of logged
-  edits against the delivered file.
+Documents of one job (a main text and its annexes, or several papers) run one
+after another in the same session, each through the whole sequence, after the
+series-wide decisions are settled (Phase 0b), so every document applies the same
+choices. If Frans wants them faster, he starts a separate Opus session per document;
+Claude does not start subagents for it.
 
-Parallel subagents cost more tokens. Use them when a job has several
-documents or the user asks for it; a single paper runs fine in one thread.
+The independent checks (the Phase 10 final check and the Phase 11 retro) need a
+reader that did not do the edit: a fresh Opus session that Frans starts, given the
+filled prompt. It writes findings only; the job session fixes them.
+
+**Safety net if an Agent call is made anyway** (for example a read-only scan Frans
+asks for in so many words): set `model: "opus"`, then check the model it actually
+ran on in `subagents\*.meta.json` of the session. If it differs, void the output,
+redo the work in the main session and tell Frans (decisions 41, 42: two edit runs
+voided because "Opus" agents ran on Sonnet).
 
 ## Operating defaults
 
-- **Base model:** the session model. The pipeline is deterministic (rule IDs, lookup
-  tables, candidate-generator regexes, 20-line windows, objective checkpoints), so no
-  specific model is required. Judgement-heavy phases (001NM2B split accept/reject,
-  citation gap analysis, editor discussion notes) are the escalation candidates if a
-  checkpoint fails twice on the session model; escalation means the user reruns that
-  one phase in a new session, not an in-session handoff.
+- **Base model:** Opus, High effort; check the model at the start of each session
+  (the status line or `/model`). If it is not Opus, say so to Frans before any pass
+  runs. Judgement-heavy phases (001NM2B split accept/reject, citation gap analysis,
+  editor discussion notes) that fail a checkpoint twice are rerun by Frans in a new
+  Opus session, not handed to an agent.
 - **Locked mode binds every phase:** `forbid_paraphrasing`, `forbid_rephrasing`,
   `forbid_synonym_substitution`; word-count drift ≤ 8 percent; content outside a
   logged edit stays byte-identical; every change carries an ID and a rule reference;
@@ -165,10 +168,13 @@ scripted gate with a receipt, like the keywords step.
   (`nocsDataExport_*.csv`, from https://www.fao.org/nocs/en). GitHub is the
   single master copy. Fetch both at Phase 0:
 
+  `FAO-prompts` is a **private** repository, so raw.githubusercontent.com URLs return 404.
+  Use the copies in `C:\Temp\Research-LE\_tools\` (`nocs_check.py`, `data\nocs_export_20261030.csv`;
+  byte-identical, kept by `sync_from_github.py`), or fetch with the signed-in `gh`:
+
   ```
-  BASE=https://raw.githubusercontent.com/fdefoglio/FAO-prompts/main/nocs
-  curl -sSLf -o /tmp/nocs_check.py $BASE/nocs_check.py
-  curl -sSLf -o /tmp/nocs_export.csv $BASE/nocsDataExport_20261030.csv
+  gh api repos/fdefoglio/FAO-prompts/contents/nocs/nocs_check.py -H "Accept: application/vnd.github.raw" > /tmp/nocs_check.py
+  gh api repos/fdefoglio/FAO-prompts/contents/nocs/nocsDataExport_20261030.csv -H "Accept: application/vnd.github.raw" > /tmp/nocs_export.csv
   ```
 
   `nocs/README.md` in that repository names the current export file. If the
@@ -510,9 +516,7 @@ Author queries accumulate from Phase 0b onwards. Left alone, the AUTHOR sheet gr
   2. Consolidate every listed cluster with `merge --rows …`. Write one Issue that names the pattern and one request, and list every subject with its position.
   3. Never drop a subject.
 - **Report** the result to the user in one line, for example "Author sheet: 34 → 12 rows, 3 clusters consolidated".
-- **Running it as a subagent.** In a long session, the tidy step may run as a subagent. Brief it with:
-  - the AUTHOR sheet path, the standard and the script;
-  - the rule that it changes only the AUTHOR TSV and its merge log.
+- **Same session.** The tidy step runs in the job session (no subagents); it changes only the AUTHOR TSV and its merge log.
 - **Routing.** If the tidy step stops on an editor-only category, move that row to the EDITOR sheet; it never goes to the author.
 - **The aim:** one row per decision the author has to make, not one row per place in the text.
 
@@ -529,13 +533,15 @@ through when they were only a line in a list.
 
 - **Tool and data.** GitHub is the single master copy. Fetch at Phase 0:
 
+  `FAO-prompts` is private (raw URLs return 404). Use the byte-identical copies in
+  `C:\Temp\Research-LE\_tools\` (`preflight.py`, `fao_style_register.json`,
+  `fao_recommended_words.json`, `extract_headings.py`), or fetch with the signed-in `gh`:
+
   ```
-  BASE=https://raw.githubusercontent.com/fdefoglio/FAO-prompts/main
   mkdir -p /tmp/fao_preflight
-  curl -sSLf -o /tmp/fao_preflight/preflight.py              $BASE/register/preflight/preflight.py
-  curl -sSLf -o /tmp/fao_preflight/fao_style_register.json   $BASE/register/fao_style_register.json
-  curl -sSLf -o /tmp/fao_preflight/fao_recommended_words.json $BASE/register/fao_recommended_words.json
-  curl -sSLf -o /tmp/fao_preflight/extract_headings.py       $BASE/headings/extract_headings.py
+  for f in register/preflight/preflight.py register/fao_style_register.json register/fao_recommended_words.json headings/extract_headings.py; do
+    gh api "repos/fdefoglio/FAO-prompts/contents/$f" -H "Accept: application/vnd.github.raw" > "/tmp/fao_preflight/$(basename $f)"
+  done
   ```
 
   If the fetch fails, use the project docs under `claude/register/` (the
@@ -652,8 +658,8 @@ Phase 7  references rectification (FAOSTYLE author-date)
 Phase 8  comment sheet & author-query round
 Phase 9  DOCX handoff + NOCS delivery gate (Apply 0) + post-edit
          acronym/foreign-language audit (flag list only)
-Phase 10 final check, REQUIRED before delivery — JWGD single-run procedure run by Claude as an
-         independent subagent per document; receipt with the file's sha256; package_delivery.py refuses without it
+Phase 10 final check, REQUIRED before delivery — JWGD single-run procedure run in a fresh Opus
+         session Frans starts (findings only); job session fixes, writes the receipt; package_delivery.py refuses without it
 ```
 
 Pass parameters, decision sequences, exact regexes and phase receipts are in
@@ -769,7 +775,7 @@ For every document, reuse or run the preflight as set out in "FAOSTYLE
 preflight — rule register". State per document whether it was reused (with
 the matching checksum) or rerun.
 
-**Series defaults.** Read `docs/FAO_series_defaults.md` (S1–S22: rulings Frans made on earlier FAO guides) and run `tools/series_defaults_check.py` on the working DOCX. Raise **one** decision row, "series defaults: confirm", with the counts; the defaults stand unless Frans overrides one, and an override is logged in the job's `DECISIONS.md` and `job_config.json`, not in the defaults file. Put to Frans only what is new or different. Topic terms (a long form, "states", a capitalised group name) are job rulings, not defaults.
+**Series defaults.** Read `docs/FAO_series_defaults.md` (S1–S24: rulings Frans made on earlier FAO guides) and run `tools/series_defaults_check.py` on the working DOCX. Raise **one** decision row, "series defaults: confirm", with the counts; the defaults stand unless Frans overrides one, and an override is logged in the job's `DECISIONS.md` and `job_config.json`, not in the defaults file. Put to Frans only what is new or different. Topic terms (a long form, "states", a capitalised group name) are job rulings, not defaults.
 
 Then check the heading architecture before any editing. Heading defects are
 cheap to fix now and expensive later: a level change after editing has
@@ -839,6 +845,11 @@ detectors, scoring, output files and quality gates are in
 `LANG-EVAL_metrics.json`, `LANG-EVAL_metrics.csv`). Save the metrics as the baseline
 for the optional post-edit delta. Emit `LANGEVAL_marker`.
 
+**Read the exact text, never a summary (FAO27112026 D18).** A file read that comes back
+headed "[Input Router] Notes" is a helper model's summary, not the text. LANG-EVAL,
+the Phase 10 checker and the Phase 11 retro read exact ranges of fewer than 100 lines
+(and under about 2,000 tokens), and never score, check or quote from the notes.
+
 ### Phase 2 — Acronym & foreign-language audit (mandatory)
 
 Run the whole-chapter audit on the working export: acronym definition
@@ -852,6 +863,14 @@ its own, outside a full edit, it stays flag-list-only until the user
 authorizes the fixes.
 
 ### Phase 3 — fao_editor1 (001NM1 → 001NM3)
+
+**How edits are applied (Phases 3–4, D46).** Edits are written, window by window, as
+Python lists in `WORK\edit\edits_<range>.py` (`E = [(label, old, new, pass, rule), ...]`;
+`old` occurs exactly once in that label's line), plus an optional `globals_Z.py` for
+document-wide regex fixes. `tools/apply_edits.py --source <export>_for_ai.md --edits WORK\edit
+--out WORK\edit\<MS>_edited.md` applies them, writes `edit_log.csv` (the comment-sheet
+source) and stops on any edit that does not match once. It keeps labels identical and the
+log complete; FAO27112026 applied 546 edits this way with +0.75% drift.
 
 - **001NM1** — phrase correction and close-range repetition. CSV `original,replacement`
   plus edited text. No sentence rewriting, no synonym swaps.
@@ -988,6 +1007,8 @@ in `references/comment-sheet.md`.
 ### Phase 9 — DOCX handoff (editor_tool round-trip) + post-edit audit
 
 > **Required: `fao-word-phase`.** After the import below passes its checks, run `word_round.py start` on the imported DOCX and make every later change in Word a round (`word_round.py round`). Load `fao-word-phase` now. Phase 10 runs on the last clean version.
+>
+> **Before Phase 10 (house rule H7, D54):** every Editor row on the live sheet is actioned in a round (or ruled) and archived with its resolution, so the **Editor tab is 0**; Word-only items (ToC, headings, credits) are Editor rows too. The **ToC is updated by the `toc` round** (`word_round.py round --step toc --allow-structure`), not by Frans pressing F9, and that round runs **last**, so the checker sees real page numbers (FAO27112026: v03 rendered 19 pages against ToC page 50).
 
 Deliver the near-final DOCX by importing the rectified labeled markdown into the
 unedited source DOCX kept since Phase 0 (`<MS>_headings.docx` when Phase 0a promoted
@@ -1076,24 +1097,29 @@ import-ready editor change lists. It was optional and depended on Frans remember
 to run it. It is now part of delivery: **no document is called ready, final or sent
 until it has a final-check receipt for the exact delivered file.**
 
-**Claude runs it, not Frans, as an independent subagent per document** (a fresh agent
-that did not do the edit; the VGGT independent check found 71 findings, decisions
-83–92). Documents of one job run in parallel.
+**It runs in a fresh Opus session that Frans starts, one per document** (a reader that
+did not do the edit; the VGGT independent check found 71 findings, decisions 83–92). That
+session writes findings only. The job session prepares the prompt, fixes what it reports
+and writes the receipt. No subagents (decisions 42, 47, 57a).
 
-1. Finish Phase 9 first: `run_gates.py` reports "ALL CHECKED GATES PASS".
+1. Finish Phase 9 first: `run_gates.py` reports "ALL CHECKED GATES PASS", the `toc` round
+   was the last round, and the live sheet's Editor tab is 0 (H7).
 2. Fill the procedure's placeholders from the job (REF, document code, labelled
    markdown, the DOCX, the live comment-sheet rows, output folder):
    `python -X utf8 ..\_tools\fill_final_check.py --docx <delivered>.docx --md <export>.md --sheet <rows.tsv> --ref <REF> --code <doc> --out WORK\final_check_<doc>`.
    The procedure text is the single master `FAO_single_run_manuscript_procedure_JWGD.md`
    in the repository root; `sync_from_github.py` keeps a local copy in `references\final-check-jwgd.md`.
    Do not copy or reimplement its rules here, and never run it from memory.
-3. Give the filled prompt to the subagent; it writes its deliverables to the output folder.
+3. Give Frans the filled prompt's path for the fresh session; it writes its deliverables to the output folder.
 4. Fix what it reports as Editor (in the markdown, re-import, re-run the gates) and log
    Author items on the live sheet. Repeat from step 1 until no Editor item is open.
-5. Write the receipt: `python -X utf8 ..\_tools\final_check_receipt.py write --docx <delivered>.docx --doc <doc> --open 0 --author <n> --out DELIVERY\<doc>\FINAL_CHECK_RECEIPT.md`.
-   It records the sha256 of the delivered file; changing the file afterwards voids it.
-6. `package_delivery.py --final-check DELIVERY\<doc>\FINAL_CHECK_RECEIPT.md` verifies the
-   receipt against the file and refuses to package without it.
+5. Export the Editor tab of the live sheet (it must be empty) and write the receipt to the
+   build folder: `python -X utf8 ..\_tools\final_check_receipt.py write --docx <delivered>.docx --doc <doc> --editor-tsv WORK\<job>_CommentSheet_EDITOR.tsv --author <n> --out WORK\delivery_build\FINAL_CHECK_RECEIPT.md`.
+   It refuses, writing nothing, while the Editor tab has a row (H7). It records the sha256 of
+   the delivered file; changing the file afterwards voids it.
+6. `package_delivery.py --final-check WORK\delivery_build\FINAL_CHECK_RECEIPT.md` verifies the
+   receipt against the file, refuses to package without it, and copies it into `DELIVERY\<doc>\`
+   (a receipt already in place is left as it is).
 
 Whatever the procedure says, run the NOCS gate on the final DOCX (see "NOCS country
 names — scripted gate"). If the procedure file is missing, run `sync_from_github.py`;
@@ -1112,7 +1138,7 @@ Rulings that live only in `DECISIONS.md` are lost to the next job: the skill nev
 
 **Phase 11 itself, after the Phase 10 receipt and before the job is called closed:**
 
-1. Start an independent subagent (a fresh agent, not the one that did the edit). Give it `DECISIONS.md`, `PLAN.md` §7, `WORD_VERSIONS.md`, the `vNN_ops_log.tsv` files, the comment-sheet rows (author, editor, archive), `SKILL_CANDIDATES.md` and the current text of `fao-manuscript-editing`, `fao-pre-export-cleanup`, `fao-word-phase`, `tools/` and the style register.
+1. Frans starts a fresh Opus session (not the one that did the edit; no subagents). It reads exact ranges, never "[Input Router] Notes" summaries. Give it `DECISIONS.md`, `PLAN.md` §7, `WORD_VERSIONS.md`, the `vNN_ops_log.tsv` files, the comment-sheet rows (author, editor, archive), `SKILL_CANDIDATES.md` and the current text of `fao-manuscript-editing`, `fao-pre-export-cleanup`, `fao-word-phase`, `tools/` and the style register.
 2. It reads for: every `job` or untagged ruling that is really `house` or `skill`; every fix that took more than one round or more than one attempt (and why); every check Frans found by eye that no script or skill rule catches; every rule in the skills that this job contradicted or that stayed unused.
 3. It returns one numbered table: `# | Scope | What happened (one line, with the decision or version number) | File to change | Exact patch (rule text or code outline)`. At most one row per patch. It changes no file.
 4. Claude shows that table to Frans in the reply format of `CLAUDE.md` (status line, table, answer by number). Nothing is applied without his answer.
@@ -1204,7 +1230,7 @@ final DOCX. Item "final consolidated edited text" is the one people actually nee
 - [ ] HANDOVER.md read if present; preflight script and register fetched (or project copies used, stated)
 - [ ] Phase 0a: bold pseudo-headings found (`extract_headings.py`), promotions confirmed and recorded, applied in the DOCX through editor_tool; working export made from `<MS>_headings.docx` with identical labels; `<MS>_headings.docx` set as the Phase 9 base; ToC update logged
 - [ ] Phase 0b: preflight reused (checksum matches, stated per document) or rerun; annexes run with the main text as `--context`; heading architecture checked and parked in the EDITOR sheet; series-wide decisions settled with the user once
-- [ ] Passes run in sequence within each manuscript; only independent documents or read-only checks run in parallel
+- [ ] Model checked at session start (Opus, High effort); passes run in sequence in one session, no subagents
 - [ ] Phase 1 complete, five baseline artifacts written (or the existing LANG-EVAL reused for unchanged files, stated)
 - [ ] Phase 3 complete, both markers emitted; checkpoint 1 passed
 - [ ] Acronyms: Phase 2 audit run (whole chapters, scope per "Acronyms and abbreviations"); missing definitions inserted verbatim from the document or `fao_termlist.json`, or `[EXPANSION NEEDED]` with an author row; redundant re-expansions pruned; abbreviations list checked in both directions; FAO and COVID-19 left alone
@@ -1223,8 +1249,8 @@ final DOCX. Item "final consolidated edited text" is the one people actually nee
 - [ ] Phase 9: DOCX produced by editor_tool round-trip import into the unedited source DOCX; import verification done; NOCS delivery gate passed on the exact delivered file (Apply 0, receipt saved with the delivery files); acronym delivery check clean (no undefined first use without `[EXPANSION NEEDED]` and an author row); [SPECIAL]-skipped edits and importer-reported paragraphs listed in the DOCX action sheet; post-edit audit flag list produced
 - [ ] Coverage check at intake: text boxes, multi-paragraph footnotes and other non-exported content listed with a plan; text boxes edited and written back to both copies
 - [ ] Word-file delivery audit on every delivered file: content and footnote check clean; no empty spacing paragraphs, bold or stray run formatting in running text; `docx_audit.py` Apply 0; every preflight "module not built" or DOCX-only rule has a recorded result (open 0); author rows consolidated and stale rows updated; workbooks rebuilt; re-gated; changed pages looked at; `DOCX_AUDIT_REPORT.md` written
-- [ ] Phase 10 final check run by Claude (independent subagent, JWGD procedure) on the exact delivered file; no Editor item open; `FINAL_CHECK_RECEIPT.md` written and verified by `package_delivery.py --final-check`; no document called ready, final or sent before this
-- [ ] Phase 11 retro run (independent subagent): every `skill` and `house` ruling and every fix repeated three times or more is in the table Frans answered; approved patches merged to `main` and synced; handover says "Retro: done, PR <n>"
+- [ ] Phase 10 final check run in a fresh Opus session Frans started (JWGD procedure) on the exact delivered file, after the `toc` round and with the Editor tab at 0; `FINAL_CHECK_RECEIPT.md` written and verified by `package_delivery.py --final-check`; no document called ready, final or sent before this
+- [ ] Phase 11 retro run (fresh Opus session started by Frans): every `skill` and `house` ruling and every fix repeated three times or more is in the table Frans answered; approved patches merged to `main` and synced; handover says "Retro: done, PR <n>"
 - [ ] Conflicts hit during the run noted in the technical review report
 - [ ] Editorial notes labelled; blockers separated from editorial fixes; no mandatory rule offered to the author as a choice
 

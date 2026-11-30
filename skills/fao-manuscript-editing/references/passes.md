@@ -100,6 +100,14 @@ and when a checkpoint fails.
 - include_only_genuine_errors: true; QA_checklist: true
 - Not a second editing pass. Genuine-error QA checklist plus attribution queries
   logged as `[Author to confirm]`.
+- Read for what scripts cannot find (FAO27112026 E12, E14, E22; all in the author's text and
+  missed by the edit):
+  - meaning reversals: a sentence that says the opposite of its neighbour ("Not doing so" after
+    "should not");
+  - list items that break the grammar of the series (one item a clause, the others phrases; a
+    lead-in that ends in "." before items that complete it);
+  - a calque used where an English term exists ("research-action" for action research): give
+    the English term first, the calque in brackets only if the source needs it.
 
 ## 6. 001WRR — repetition scan
 

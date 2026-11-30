@@ -6,7 +6,11 @@ Scripts for the FAO guide edit (from the VGGT job, Nov 2026, made job-neutral on
 - `series_defaults_check.py`: counts the series defaults in `docs/FAO_series_defaults.md`.
 - `package_delivery.py`: `DELIVERY\<doc>\REF<epoch>_<name>_Edited.docx` and `_CommentSheet.xlsx`. Refuses without a clean `GATE_REPORT.md` and a final-check receipt for the exact file (`--skip-final-check REASON` for a document with no labelled export).
 - `final_check_receipt.py`: writes and verifies `FINAL_CHECK_RECEIPT.md` (sha256 of the delivered DOCX, open Editor items; PASS only with 0 open).
-- `fill_final_check.py`: fills the placeholders of the JWGD final-check procedure from the job, for the independent subagent.
+- `fill_final_check.py`: fills the placeholders of the JWGD final-check procedure from the job, for the fresh Opus session Frans starts for Phase 10.
+- `apply_edits.py`: the label-keyed edit applier for Phases 3–4 (`edits_*.py` lists, optional `globals_Z.py`); writes the master and `edit_log.csv`.
+- `acr_gate.py`: the abbreviation gate (unused list entries and list order fail, with fix ops; scope and expansion checks are Verify). Run by `run_gates.py`.
+- `csv_to_ops.py`: the final check's `*_editor_changes.csv` as `replace` ops (used by `word_round.py round --csv`).
+- `toc_update.py`: updates every ToC field through Word COM (the `toc` step of `word_round.py`; needs Word and pywin32).
 - `docx_audit.py`, `thv_scan.py`, `nocs_check.py`, `notes_scan.py`, `footnote_check.py`, `footnote_format.py`, `check_labels.py`, `sheet_quote_check.py`, `acr_*.py`, `heading_map.py`: the gates.
 - `apply_phase9.py`: Phase 9 for one document; ported to editor_tool v3.4 (imports a v3.4 export, applies the DOCX action sheet by script).
 - `sheet_renumber.py`: renumbers box, table and figure numbers in the comment-sheet rows after the text was renumbered.
@@ -19,4 +23,6 @@ GitHub is the source of truth for the skills and scripts; a plugin copy goes sta
 
 The heading and pronoun scans (G5, G6) live in `skills/fao-pre-export-cleanup/scripts/hp_checks.py` and run from `fao_extra_checks.py`.
 
-`word_round.py` (numbered Word-phase rounds) is used through `skills/fao-word-phase`.
+`word_round.py` (numbered Word-phase rounds) is used through `skills/fao-word-phase`. Its gate inputs come from the job's `job_config.json` `"gates"` block (`original`, `master`, `source_md`, `sheet`, `top`, optional `series_verified`).
+
+`docx_audit.py` reads `fao_recommended_words.json` from its own folder when it is there (the local `_tools` copy; it is not in this repository) for the Appendix 2 wrong-form check; without it that check is skipped.
