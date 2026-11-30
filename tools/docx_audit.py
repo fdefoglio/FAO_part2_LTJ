@@ -291,7 +291,7 @@ class Audit:
             if not m: continue
             auth = m.group(1); yr = m.group(2).replace('n.d.', 'nd')
             abbr = re.match(r'^([A-Z][A-Za-z+\-&]*[A-Z])\s*\(', auth)
-            persons = re.findall(r"([A-Z][\w’'\-]+(?:\s[a-z]{1,3}\s[A-Z][\w’'\-]+)?),\s(?:[A-Z]\.(?:[A-Z]\.|-[A-Z]\.)*)", auth + '.')
+            persons = re.findall(r"([A-Z][\w’'\-]+(?:\s(?:[a-z]{1,3}\s)?[A-Z][\w’'\-]+)*),\s(?:[A-Z]\.(?:[A-Z]\.|-[A-Z]\.)*)", auth + '.')
             n_auth = len(persons) if persons else 1
             etal = ' et al' in auth
             first = abbr.group(1) if abbr else (persons[0] if persons else re.split(r',|\s&\s|\sand\s|\(', auth)[0].strip().rstrip('.'))
@@ -421,7 +421,7 @@ class Audit:
                 if words[k - 1].endswith((':', '–')): continue
                 if w2[:1].isupper() and not w2.isupper() and not re.match(r'^[A-Z][a-z]+[A-Z]', w2):
                     # proper name: a window of 3+ heading words around this one occurs verbatim in the body text
-                    proper = any(' '.join(words[a:b]) in bodytext for a in range(max(0, k - 6), k + 1)
+                    proper = any(' '.join(re.sub(r'[,;:]+$', '', x) for x in words[a:b]) in bodytext for a in range(max(0, k - 6), k + 1)
                                  for b in range(max(k + 1, a + 3), min(len(words), a + 9) + 1))
                     if not proper and low[w2.lower()] > caps_mid[w2.lower()] and w2.lower() not in ('indigenous', 'peoples', 'peoples’'):
                         self.add('CAP-8_1-001', 'heading_case', 'Apply', 'heading', f'Capital not used elsewhere mid-sentence: "{w2}" in "{p.text[:70]}"'); break

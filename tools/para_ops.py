@@ -2,7 +2,16 @@
 ops JSON list: {"op":"replace","find":regex-on-para-text,"old":..,"new":..,"expect":n}
  {"op":"insert_after","find":..,"text":..,"template":regex,"after":twips|null,"expect":n}
  {"op":"move_after","find":..,"dest":..,"pPr_from":regex}
- {"op":"set_after","find":..,"after":twips}"""
+ {"op":"set_after","find":..,"after":twips}
+ {"op":"delete","find":..,"expect":n}                     remove whole paragraphs (e.g. unused abbreviation-list entries)
+ {"op":"set_run","find":..,"old":..,"prop":"b"|"i"|..}     set a run property on exactly the text `old` (runs split at both ends)
+ {"op":"set_style","find":..,"pPr_from":regex,"pPr_style":style|null,"clear":[rPr tags]}
+                                                          copy the paragraph properties of the first match of pPr_from
+ {"op":"clear_run_prop","find":..,"props":[rPr tags]}       remove direct run properties (e.g. ["b","bCs"])
+ {"op":"join_next","find":..}                              drop manual page breaks in the paragraph and join the next one to it
+ {"op":"note_prefix","id":footnote_id,"text":..}           prefix a footnote's text (once)
+Filters on any op: "in_table": true|false, "style": paragraph style id, "txbx": regex on a text box's text.
+Every op takes "expect": n (default 1); a different count is a MISMATCH."""
 import sys,json,re,copy,docx
 from docx.oxml.ns import qn
 W=qn('w:p'); T=qn('w:t')
@@ -51,13 +60,109 @@ def newpara(tpl,txt):
         r.append(rp)
     t=r.makeelement(T,{}); t.text=txt; t.set('{http://www.w3.org/XML/1998/namespace}space','preserve'); r.append(t); n.append(r)
     return n
+
+# ---- 30 Nov 2026 (FAO27112026 round v05): run-level and paragraph-level ops ----
+def _in_table(p):
+    a=p.getparent()
+    while a is not None:
+        if a.tag==qn('w:tc'): return True
+        a=a.getparent()
+    return False
+def _sty(p):
+    s=p.find(qn('w:pPr')+'/'+qn('w:pStyle')); return s.get(qn('w:val')) if s is not None else 'Normal'
+def _own_runs(p):
+    out=[]
+    for r in p.iter(qn('w:r')):
+        a=r.getparent()
+        while a is not None and a.tag!=W: a=a.getparent()
+        if a is p: out.append(r)
+    return out
+def _alltext(p): return ''.join(x.text or '' for x in p.iter(T))
+RPR_ORDER=['rStyle','rFonts','b','bCs','i','iCs','caps','smallCaps','strike','dstrike','outline','shadow','emboss','imprint','noProof','snapToGrid','vanish','webHidden','color','spacing','w','kern','position','sz','szCs','highlight','u','effect','bdr','shd','fitText','vertAlign','rtl','cs','em','lang','eastAsianLayout','specVanish','oMath']
+def _set_prop(r,prop):
+    rp=r.find(qn('w:rPr'))
+    if rp is None: rp=r.makeelement(qn('w:rPr'),{}); r.insert(0,rp)
+    for tag in ([prop,prop+'Cs'] if prop in ('b','i') else [prop]):
+        if rp.find(qn('w:'+tag)) is not None: continue
+        e=rp.makeelement(qn('w:'+tag),{}); i=RPR_ORDER.index(tag)
+        later=[c for c in rp if c.tag.split('}')[1] in RPR_ORDER and RPR_ORDER.index(c.tag.split('}')[1])>i]
+        later[0].addprevious(e) if later else rp.append(e)
+def _split_run(r,cut):
+    """split run r at character offset cut of its single w:t; returns the new right-hand run"""
+    ts=r.findall(T)
+    if len(ts)!=1: return None
+    tx=ts[0].text or ''
+    if cut<=0 or cut>=len(tx): return None
+    r2=copy.deepcopy(r); ts[0].text=tx[:cut]; r2.findall(T)[0].text=tx[cut:]
+    for x in (ts[0],r2.findall(T)[0]): x.set('{http://www.w3.org/XML/1998/namespace}space','preserve')
+    r.addnext(r2); return r2
+def set_run(p,old,prop):
+    s=''.join(x.text or '' for x in own_ts(p)); i=s.find(old)
+    if i<0: return 0
+    j=i+len(old)
+    for _ in range(2):  # split at both ends
+        pos=0
+        for r in _own_runs(p):
+            tx=''.join(x.text or '' for x in r.findall(T)); a,b=pos,pos+len(tx); pos=b
+            for cut in (i,j):
+                if a<cut<b: _split_run(r,cut-a); break
+    pos=0
+    for r in _own_runs(p):
+        tx=''.join(x.text or '' for x in r.findall(T)); a,b=pos,pos+len(tx); pos=b
+        if tx and a>=i and b<=j: _set_prop(r,prop)
+    return 1
 def run(src,dst,ops,log):
     d=docx.Document(src); ok=True
     for o in ops:
-        ps=[p for p in paras(d) if re.search(o['find'],text(p))]
+        ps=[p for p in paras(d) if re.search(o.get('find','.^') if o['op']!='note_prefix' else '.^',text(p))]
+        if o.get('in_table') is not None: ps=[p for p in ps if _in_table(p)==o['in_table']]
+        if o.get('style'): ps=[p for p in ps if _sty(p)==o['style']]
+        if o.get('txbx'): ps=[p for p in ps if p.find('.//'+qn('w:txbxContent')) is not None and re.search(o['txbx'],_alltext(p))]
         n=0
         if o['op']=='replace':
             for p in ps: n+=replace(p,o['old'],o['new'])
+        elif o['op']=='set_run':
+            for p in ps: n+=set_run(p,o['old'],o['prop'])
+        elif o['op']=='set_style':
+            pf=next(p for p in paras(d) if re.search(o['pPr_from'],text(p)) and (not o.get('pPr_style') or _sty(p)==o['pPr_style']))
+            for p in ps:
+                old_ppr=p.find(qn('w:pPr'))
+                if old_ppr is not None: p.remove(old_ppr)
+                p.insert(0,copy.deepcopy(pf.find(qn('w:pPr'))))
+                for r in _own_runs(p):
+                    rp=r.find(qn('w:rPr'))
+                    if rp is None: continue
+                    for tag in o.get('clear',[]):
+                        for x in rp.findall(qn('w:'+tag)): rp.remove(x)
+                n+=1
+        elif o['op']=='clear_run_prop':
+            for p in ps:
+                for r in _own_runs(p):
+                    rp=r.find(qn('w:rPr'))
+                    if rp is None: continue
+                    for tag in o['props']:
+                        for x in rp.findall(qn('w:'+tag)): rp.remove(x)
+                n+=1
+        elif o['op']=='join_next':
+            for p in ps:
+                for br in [b for r in _own_runs(p) for b in r.findall(qn('w:br')) if b.get(qn('w:type'))=='page']: br.getparent().remove(br)
+                q=p.getnext()
+                if q is None or q.tag!=W: continue
+                for c in list(q):
+                    if c.tag!=qn('w:pPr'): p.append(c)
+                q.getparent().remove(q); n+=1
+        elif o['op']=='note_prefix':
+            fp=next(rel.target_part for rel in d.part.rels.values() if rel.reltype.endswith('/footnotes'))
+            from lxml import etree as _et
+            root=fp.element if hasattr(fp,'element') else _et.fromstring(fp.blob)
+            for fn in root.findall(qn('w:footnote')):
+                if fn.get(qn('w:id'))!=str(o['id']): continue
+                tt=[x for x in fn.iter(T)]
+                if tt and not (tt[0].text or '').startswith(o['text']):
+                    tt[0].text=o['text']+(tt[0].text or ''); tt[0].set('{http://www.w3.org/XML/1998/namespace}space','preserve'); n+=1
+            if not hasattr(fp,'element'): fp._blob=_et.tostring(root,xml_declaration=True,encoding='UTF-8',standalone=True)
+        elif o['op']=='delete':  # remove whole paragraphs (30 Nov 2026, FAO27112026: unused abbreviation-list entries)
+            for q in ps: q.getparent().remove(q); n+=1
         elif o['op']=='set_after':
             for p in ps: set_after(p,o['after']); n+=1
         elif o['op']=='insert_after':
@@ -75,7 +180,7 @@ def run(src,dst,ops,log):
             dest[0].addnext(src_p); n=1 if len(ps)==1 and len(dest)==1 else 0
         exp=o.get('expect',1); st='OK' if n==exp else 'MISMATCH'
         if n!=exp: ok=False
-        log.append(f"{st}\t{o['op']}\t{n}/{exp}\t{o.get('old',o.get('text',o['find']))[:70]}\t->\t{o.get('new','')[:70]}")
+        log.append(f"{st}\t{o['op']}\t{n}/{exp}\t{str(o.get('old',o.get('text',o.get('find',''))))[:70]}\t->\t{o.get('new','')[:70]}")
     d.save(dst); return ok
 if __name__=='__main__':
     src,dst,opsf=sys.argv[1:4]; log=[]

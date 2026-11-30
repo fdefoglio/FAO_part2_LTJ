@@ -96,8 +96,8 @@ def main():
     # sheet_quote_check
     if a.sheet:
         rc, t = run('sheet_quote_check.py', a.docx, a.sheet)
-        m = re.search(r'(\d+)\s+not found', t, re.I)
-        add('sheet_quote_check', 'PASS' if (m and m.group(1) == '0') else 'FAIL', ' '.join(t.split())[:160], t)
+        m = re.search(r'(\d+)\s+not found|not found:\s*(\d+)', t, re.I)
+        add('sheet_quote_check', 'PASS' if (m and (m.group(1) or m.group(2)) == '0') else 'FAIL', ' '.join(t.split())[:160], t)
     else:
         add('sheet_quote_check', 'SKIPPED', 'needs --sheet')
 

@@ -13,12 +13,13 @@ def fns(p):
     return {f.get(W+'id'):' '.join(''.join(t.text or '' for t in q.iter(W+'t')) for q in f.iter(W+'p')) for f in r.iter(W+'footnote')}
 def n(s):
     s=unicodedata.normalize('NFKC',s); s=s.replace('[SPECIAL]','').replace('*','')
-    s=re.sub(r'\\(.)',r'\1',s); return re.sub(r'\s+',' ',s).strip()
+    s=re.sub(r'\\(.)',r'\1',s); s=re.sub(r'\[\^\d+\.\d+\]:\s*','',s); return re.sub(r'\s+',' ',s).strip()
 mdtxt=open(md,encoding='utf-8').read()
-mdf={int(m.group(1)):m.group(2) for m in re.finditer(r'^\[\^(\d+)\]:?\s*(.*?)(?=^\[\^\d+\]|^<!--|\Z)',mdtxt,re.M|re.S)}
+mdf={int(m.group(1)):m.group(2) for m in re.finditer(r'^\[\^(\d+)\]:?\s*(.*?)(?=^\[\^\d+\]:|^<!--|\Z)',mdtxt,re.M|re.S)}
 D=fns(deliv); bad=0
 for seq in sorted(mdf):
     fid=seq2id[seq]; ok=n(mdf[seq])==n(D.get(fid,''))
     bad+=not ok
     print(f"[^{seq}] -> Word fn {fid}: {'OK' if ok else 'DIFF'}" + ('' if ok else f"\n   master: {n(mdf[seq])[:140]}\n   docx  : {n(D.get(fid,''))[:140]}"))
-print(f"{len(mdf)} footnotes, {bad} differ")
+print(f"{len(mdf)} footnotes, {bad} differ" if bad else f"{len(mdf)} footnotes, all match the master")
+sys.exit(1 if bad else 0)

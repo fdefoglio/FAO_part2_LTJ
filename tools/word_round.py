@@ -7,15 +7,19 @@ checked against its parent and logged. Replaces the dated ad hoc folders of the 
 Run from the job folder:
   python -I -X utf8 C:\\Temp\\Research-LE\\_tools\\word_round.py start  WORK\\<delivered-so-far>.docx
   python -I -X utf8 ...\\word_round.py round --note "bold out of running text" --step bold [--step format] [--step footnotes] [--ops ops.json] [--dry]
+  python -I -X utf8 ...\\word_round.py round --note "ToC updated" --step toc --allow-structure
   python -I -X utf8 ...\\word_round.py status
   python -I -X utf8 ...\\word_round.py diff v01 v02
 
 Steps (text-preserving; the round is refused if any text changes):
   bold       bold_cleanup.py       (FAOSTYLE 9.2: bold out of running text; boxes, tables, captions, quotations kept)
   format     run_format_normalise.py (stray colour, highlight, character spacing)
-  footnotes  footnote_format.py    (note text size and font)
+  footnotes  footnote_format.py    (note text size and font; every note paragraph in Footnote Text)
+  toc        toc_update.py         (updates every ToC field through Word COM, the F9 equivalent; needs Word and pywin32).
+             The ToC text changes, so a toc round needs --allow-structure. Run it last, before the Phase 10 final check.
 ops.json (para_ops.py, run-aware, body and text boxes, both copies); text changes are allowed and counted:
-  {"op":"replace","find":regex,"old":..,"new":..,"expect":n} | insert_after | move_after | set_after
+  {"op":"replace","find":regex,"old":..,"new":..,"expect":n} | insert_after | move_after | set_after | delete
+  | set_run | set_style | clear_run_prop | join_next | note_prefix; filters in_table, style, txbx (see para_ops.py).
 Every round: structure guard against the parent (footnote references, tables, drawings, text boxes, section breaks,
 comments), paragraph-level text diff, then run_gates.py on the new version. A guard failure writes nothing.
 Layout: WORK\\WORD\\v00.docx, v01.docx ...; vNN_GATE_REPORT.md; vNN_ops_log.tsv; WORD_VERSIONS.md (the record).
@@ -24,7 +28,7 @@ import argparse, glob, hashlib, json, os, re, shutil, subprocess, sys, tempfile,
 
 TOOLS = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, TOOLS)
-STEPS = {'bold': 'bold_cleanup.py', 'format': 'run_format_normalise.py', 'footnotes': 'footnote_format.py'}
+STEPS = {'bold': 'bold_cleanup.py', 'format': 'run_format_normalise.py', 'footnotes': 'footnote_format.py', 'toc': 'toc_update.py'}
 W = '{http://schemas.openxmlformats.org/wordprocessingml/2006/main}'
 
 

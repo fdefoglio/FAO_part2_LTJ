@@ -65,6 +65,15 @@ for para in [q for n in fn.findall(W+'footnote') if int(n.get(W+'id'))>=1 for q 
     if e is None or e.get(W+'val')!=size:
         log['paragraph mark size->'+size]+=1
         if not dry: setv(rp,'sz',size); setv(rp,'szCs',size)
+for para in [q for n in fn.findall(W+'footnote') if int(n.get(W+'id'))>=1 for q in n.iter(W+'p')]:  # every note paragraph in the Footnote Text style (30 Nov 2026)
+    pm=para.find(W+'pPr')
+    if pm is None: pm=para.makeelement(W+'pPr',{}); para.insert(0,pm)
+    st=pm.find(W+'pStyle')
+    if st is None or st.get(W+'val')!='FootnoteText':
+        log['paragraph style->FootnoteText']+=1
+        if not dry:
+            if st is None: st=pm.makeelement(W+'pStyle',{}); pm.insert(0,st)
+            st.set(W+'val','FootnoteText')
 print(dict(log))
 if not dry:
     zo=zipfile.ZipFile(dst,'w',zipfile.ZIP_DEFLATED)
