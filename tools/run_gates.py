@@ -11,6 +11,8 @@ Replaces running ten scripts by hand. Gates (each is an existing script in this 
   sheet_quote_check every quoted passage of the author sheet is found (needs --sheet)
   acr_audit_postedit Info: acronym flags per chapter/box (needs --top, the chapter heading style)
   heading_map       Info: heading levels, saved beside the report
+  acr_gate          abbreviation list: entries not used and list order must be 0 (A, B); "(ABBR)" not used again in
+                    its scope and list/body expansion differences are listed for a read (C, D: Verify, not failing)
   series_defaults   S2 (serial comma) and S9 (sentence opening with an abbreviation) hits are Verify items: each must be
                     fixed or listed as decided (one hit text per line) in --series-verified; other counts are information
 
@@ -109,6 +111,18 @@ def main():
         add('acr_audit_postedit', 'INFO', f'{len(t.splitlines())} line(s); see GATE_RAW', t)
     else:
         add('acr_audit_postedit', 'SKIPPED', 'needs --top (chapter heading style, e.g. "Heading 1")')
+
+    # acr_gate (retro row 13, FAO27112026 E02-E06, E19): A and B fail, C and D are Verify
+    ops_f = os.path.join(raw, 'acr_gate_ops.json')
+    rc, t = run('acr_gate.py', a.docx, '--ops', ops_f, *(['--top', a.top] if a.top else []))
+    m = re.search(r'findings (\d+); failing (\d+)', t)
+    if m:
+        nv = len(re.findall(r'^\s+VERIFY ', t, re.M))
+        add('acr_gate', 'PASS' if m.group(2) == '0' and rc == 0 else 'FAIL',
+            f'failing {m.group(2)} (unused list entries, list order); Verify {nv} (see GATE_RAW/acr_gate.txt)'
+            + ('; fix ops: GATE_RAW/acr_gate_ops.json' if m.group(2) != '0' else ''), t)
+    else:
+        add('acr_gate', 'ERROR', t.strip()[-200:], t)
 
     # series_defaults_check (retro row 14, FAO27112026 E08, E09, E24): S2 and S9 hits must be fixed or decided
     hits_f = os.path.join(raw, 'series_defaults_hits.tsv')
