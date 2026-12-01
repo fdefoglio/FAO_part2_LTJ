@@ -84,7 +84,7 @@ The final-check prompt (`FAO_single_run_manuscript_procedure_JWGD.md`, Phase 10,
 
 ## Known traps (from FAO27112026, 27 Nov 2026)
 
-- **Thousands fix (A5) destroys text when the number is split across runs** ("2" | "," | "000 individuals…"): the thesis tool's verify step catches it (exit 1, "VERIFY FAILED"). Never use that output. Run `--apply` with a copy of the profile where `house.thousands_separator_char` is `""` (A5 off), then fix the grouped numbers with `para_ops.py` (run-aware, `expect` counts). Bug to fix in `preflight_docx.py` (conling-thesis-tools).
+- **Thousands fix (A5) across runs:** fixed in conling-thesis-tools PR 12 (merge `eabd789`, 30 Nov 2026): a number split across runs ("2" | "," | "000 individuals…") now keeps its text and each run's formatting. Use a `preflight_docx.py` from `eabd789` or later (pull the clone); A5 can stay on. Always read the verify line: exit 1 / "VERIFY FAILED" means never use that output. With an older copy, run `--apply` with `house.thousands_separator_char` set to `""` (A5 off) and fix the numbers with `para_ops.py` (run-aware, `expect` counts).
 - **B1 promotions from List Paragraph keep the bullet and the direct bold.** After apply, `fao_extra_checks.py` E2 lists them; remove the list numbering and the direct bold (text unchanged) before the export, or the ToC shows bold and the heading shows a bullet.
 - **Approval rows by paragraph number break after A7** (empty paragraphs removed shift indexes). `fao_extra_checks.py --apply` matches E1 rows by heading text.
 
