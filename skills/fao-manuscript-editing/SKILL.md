@@ -1088,6 +1088,12 @@ without a definition must either carry `[EXPANSION NEEDED]` with its author
 row, or be fixed in the markdown and re-imported before delivery. Report the
 other findings as a flag list.
 
+**Tracked-changes review copy (end of Phase 9; FAO27112026, 1 Dec 2026).** After the last Word round, make a Word compare of version 0 (`WORK\REF<epoch>_<short>.docx`) against the delivered version, so Frans can review every change in Word:
+`powershell -NoProfile -File ..\_tools\word_compare.ps1 -Original WORK\REF<epoch>_<short>.docx -Revised WORK\WORD\vNN.docx -Out DELIVERY\REVIEW_TRACKED\<short>_TRACKED_v0_vs_vNN.docx`
+- Word level, text only, author "Editor". It takes about a minute. Check the output: `testzip` clean, `w:ins`/`w:del` counts in `word/document.xml` and `footnotes.xml`, and the revision count the script prints. Report those to Frans; it is a review copy only, never the delivery file.
+- The script sets Word to no repagination, Draft view and markup hidden before saving. Without these the save stalled for 2 hours on the FAO27112026 file (1,679 revisions, text boxes, 9 tables) although the compare itself took 17 s. Do not remove them. Run it with `run_in_background` and a 10-minute limit; if the file is not written by then, stop only the Word process the script started (never `Stop-Process` by name) and tell Frans.
+- Redo it after any later Word round (Phase 10 fixes), so the copy always matches the delivered file. It is not covered by the receipt and not packaged to the client.
+
 ### Phase 10 — Final check (required before delivery; decision 29, 28 Nov 2026)
 
 The JWGD single-run procedure is the last gate of every document: pronoun and heading
