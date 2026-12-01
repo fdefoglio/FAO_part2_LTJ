@@ -2,12 +2,14 @@
 
 Read-only. Writes a short report and prints the one-line "confirm defaults" row for the decision table.
 Usage: python -I -X utf8 ..\\_tools\\series_defaults_check.py WORK\\REF<epoch>_x.docx [--out PREFLIGHT\\series_defaults_check.md]
-Detectors are counts, not verdicts: a non-zero count means "look", and the default stands unless Frans overrides it."""
+Detectors are counts, not verdicts: a non-zero count means "look", and the default stands unless Frans overrides it.
+--hits FILE writes every S2 and S9 hit (id <TAB> text), one per line; run_gates.py uses it as the series-defaults gate
+(retro row 14, FAO27112026: those hits are Verify items that must be decided before delivery)."""
 import argparse, re, sys, zipfile
 import docx
 from docx.oxml.ns import qn
 
-ap = argparse.ArgumentParser(); ap.add_argument('docx'); ap.add_argument('--out', default='series_defaults_check.md')
+ap = argparse.ArgumentParser(); ap.add_argument('docx'); ap.add_argument('--out', default='series_defaults_check.md'); ap.add_argument('--hits')
 a = ap.parse_args()
 d = docx.Document(a.docx)
 paras = [p for p in d.paragraphs if p.text.strip()]
@@ -63,5 +65,11 @@ L = [f'# Series defaults check: {a.docx}', '', 'Counts only; the defaults in `FA
      '| ID | What was counted | Count | Note |', '|---|---|---|---|']
 L += [f'| {i} | {w} | {n} | {note.replace("|", "/")} |' for i, w, n, note in rows]
 open(a.out, 'w', encoding='utf-8').write('\n'.join(L) + '\n')
+if a.hits:
+    with open(a.hits, 'w', encoding='utf-8', newline='\n') as h:
+        for s in sc:
+            h.write('S2\t' + ' '.join(s.split()) + '\n')
+        for s in sent_ab:
+            h.write('S9\t' + ' '.join(s.split()) + '\n')
 hits = [f'{i} {n}' for i, w, n, _ in rows if n and i in ('S1', 'S2', 'S4', 'S8', 'S9', 'S14')]
-print('Series defaults: confirm S1–S22 as for VGGT. Counts to fix under them: ' + (', '.join(hits) or 'none') + f'. Details: {a.out}')
+print('Series defaults: confirm S1–S24 (FAO_series_defaults.md). Counts to fix under them: ' + (', '.join(hits) or 'none') + f'. Details: {a.out}')

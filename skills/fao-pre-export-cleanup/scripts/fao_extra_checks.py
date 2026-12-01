@@ -9,6 +9,9 @@ Runs beside the thesis preflight (preflight_docx.py) and covers what it does not
   E5 ToC field with a cached result: refresh after the clean-up (stale-cache trap)                     -> report
   E6 bold in running text (FAOSTYLE 9.2): count only; removed at Phase 9 with bold_cleanup.py         -> report
   E7 abbreviation list entries: format "ABBR<sep>Full name", separator used, alphabetical order       -> report
+  E8 paragraph with text but no letter or digit (stray ".", "–", "*"), body, tables, text boxes        -> report
+  E11 zero-width characters U+200B, U+200C, U+200D, U+FEFF in body, notes and text boxes              -> report
+     (E8 and E11: 30 Nov 2026, FAO27112026 D15, D16, E07: three U+200B reached the final check)
 
   Dry run:  python fao_extra_checks.py IN.docx --out fao_extra_report.md --approvals fao_extra_approvals.csv
   Apply:    python fao_extra_checks.py IN.docx --apply --approved fao_extra_approvals.csv --output OUT.docx
@@ -128,6 +131,45 @@ def e7(d):
     return rows, unsorted
 
 
+ZW = {'\u200b': 'U+200B', '\u200c': 'U+200C', '\u200d': 'U+200D', '\ufeff': 'U+FEFF'}
+W_ = '{http://schemas.openxmlformats.org/wordprocessingml/2006/main}'
+
+
+def _xml_paras(path):
+    """(part, paragraph text) for every paragraph in the body (tables and text boxes included) and the notes."""
+    from lxml import etree
+    out = []
+    with zipfile.ZipFile(path) as z:
+        for name in ('word/document.xml', 'word/footnotes.xml', 'word/endnotes.xml'):
+            try:
+                root = etree.fromstring(z.read(name))
+            except KeyError:
+                continue
+            seen = set()
+            for p in root.iter(W_ + 'p'):
+                if p.getparent() is not None and p.getparent().tag.endswith('}fallback') or any(a.tag == '{http://schemas.openxmlformats.org/markup-compatibility/2006}Fallback' for a in p.iterancestors()):
+                    continue  # VML fallback copy of a text box: counted once, in mc:Choice
+                t = ''.join(e.text or '' for e in p.iter(W_ + 't') if next(e.iterancestors(W_ + 'p')) is p)
+                has_obj = any(True for _ in p.iter(W_ + 'drawing', '{urn:schemas-microsoft-com:vml}shape', W_ + 'object'))
+                out.append((name.split('/')[-1][:-4], t, has_obj))
+    return out
+
+
+def e8(path):
+    """Paragraphs with text but no letter or digit (and no picture or object)."""
+    return [(part, t) for part, t, obj in _xml_paras(path)
+            if t.strip() and not obj and not any(ch.isalnum() for ch in t)]
+
+
+def e11(path):
+    """Zero-width characters: (part, code, paragraph text)."""
+    out = []
+    for part, t, _ in _xml_paras(path):
+        for ch, code in ZW.items():
+            out += [(part, code, t)] * t.count(ch)
+    return out
+
+
 def report(args):
     d = docx.Document(args.docx)
     r1, r2, r3 = e1(d), e2(d), e3(d)
@@ -135,6 +177,7 @@ def report(args):
     toc, pagerefs = e5(args.docx)
     bold = e6(d)
     abbr, unsorted = e7(d)
+    r8, r11 = e8(args.docx), e11(args.docx)
     L = [f'# FAO extra checks: {args.docx}', '', 'Dry run: nothing changed.', '',
          f'## E1 Captions styled as headings ({len(r1)}): proposals in the approvals sheet', '']
     L += [f'- ¶{r["para"]} {r["style"]} → {r["proposed"]}: "{r["text"]}"' for r in r1] or ['- none']
@@ -150,6 +193,10 @@ def report(args):
           f'## E7 Abbreviations list: {len(abbr)} entries; not alphabetical at: {", ".join(unsorted) or "none"}', '']
     seps = sorted({s for _, s, _ in abbr})
     L += [f'- separators used: {", ".join(seps) or "n/a"}']
+    L += ['', f'## E8 Paragraphs with text but no letter or digit ({len(r8)}): delete in the clean-up, or keep if deliberate', '']
+    L += [f'- {part}: {t.strip()[:40]!r}' for part, t in r8] or ['- none']
+    L += ['', f'## E11 Zero-width characters ({len(r11)}): remove in the clean-up (Word shows nothing; they split words for search and spellcheck)', '']
+    L += [f'- {part}: {code} in "' + ''.join('⟦' + ZW[c] + '⟧' if c in ZW else c for c in t)[:120] + '"' for part, code, t in r11] or ['- none']
     # E9 pronouns (G5) and E10 headings (G6, numbering gaps, level jumps): one table, detection only
     pr = hp_checks.pronouns(d)
     hd = hp_checks.headings(d) + hp_checks.numbering_gaps(d) + hp_checks.level_jumps(d)
@@ -174,6 +221,7 @@ def report(args):
         w.writeheader()
         w.writerows(r1)
     print(f'E1 {len(r1)} | E2 {len(r2)} | E3 {len(r3)} | E4 {len(boxes)} boxes | E5 ToC {toc} | E6 {bold} | E7 {len(abbr)} entries, {len(unsorted)} out of order')
+    print(f'E8 no letter or digit {len(r8)} | E11 zero-width characters {len(r11)}')
     print(f'E9 pronouns {len(pr)} | E10 heading findings {len(hd)} (numbering gaps {len(hp_checks.numbering_gaps(d))}, level jumps {len(hp_checks.level_jumps(d))})')
     print(f'Report: {args.out}\nApprovals: {args.approvals}')
 

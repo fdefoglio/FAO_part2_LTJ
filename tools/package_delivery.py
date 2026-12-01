@@ -7,7 +7,9 @@
 Usage (from the job folder):
   python -I -X utf8 ..\\_tools\\package_delivery.py --doc MAIN --original original_from_author\\x.docx
          --edited WORK\\final.docx [--sheet WORK\\sheet.xlsx] [--receipt X_nocs_receipt.md] [--gate DELIVERY\\GATE_REPORT.md] [--epoch N]
-Refuses to overwrite an existing delivery file (move the old one to backup\\ first). Run run_gates.py on --edited first:
+Refuses to overwrite an existing delivery file (move the old one to backup\\ first); a source that already is the
+target file (e.g. --final-check DELIVERY\\<doc>\\FINAL_CHECK_RECEIPT.md) is left in place, not copied. Best practice: write the
+receipt to WORK\\delivery_build\\ and let the packager copy it in. Run run_gates.py on --edited first:
 the packager stops when --gate is given and its result line is not "ALL CHECKED GATES PASS"."""
 import argparse, os, re, shutil, sys, time
 
@@ -46,11 +48,16 @@ if a.gate:
     pairs.append((a.gate, 'GATE_REPORT.md'))
 if a.final_check:
     pairs.append((a.final_check, 'FINAL_CHECK_RECEIPT.md'))
+in_place = set()
 for src, name in pairs:
     d = os.path.join(dest, name)
     if os.path.exists(d):
+        if os.path.samefile(src, d):  # retro row 11 (FAO27112026 D56): the source already is the delivery file
+            in_place.add(name); continue
         sys.exit(f'Stopped: {d} exists; move it to backup\\ first.')
 for src, name in pairs:
+    if name in in_place:
+        print('=', os.path.join(dest, name), '(already in place)'); continue
     shutil.copy2(src, os.path.join(dest, name)); print('->', os.path.join(dest, name))
 if a.skip_final_check:
     note = os.path.join(dest, 'FINAL_CHECK_SKIPPED.md')

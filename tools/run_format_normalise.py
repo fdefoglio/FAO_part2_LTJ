@@ -38,6 +38,12 @@ for p in scope:
         if c is not None and c.get(qn('w:val')) not in ('000000','auto'): log['colour '+c.get(qn('w:val'))+' removed']+=1; paras.add(id(p)); rp.remove(c) if not dry else None
         s=rp.find(qn('w:spacing'))
         if s is not None and s.get(qn('w:val'))!='0': log['char spacing '+s.get(qn('w:val'))+' removed']+=1; paras.add(id(p)); rp.remove(s) if not dry else None
+# stray highlight anywhere in the body, tables included (30 Nov 2026, FAO27112026 decision 44)
+for h in list(body.iter(qn('w:highlight'))):
+    rp=h.getparent()
+    if rp.tag!=qn('w:rPr') or rp.getparent().tag!=qn('w:r'): continue
+    log['highlight '+(h.get(qn('w:val')) or '')+' removed']+=1
+    if not dry: rp.remove(h)
 for k,v in sorted(log.items()): print(f'{v:5} runs  {k}')
 print('paragraphs touched',len(paras))
 if not dry: d.save(dst)
