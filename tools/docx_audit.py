@@ -116,6 +116,30 @@ def walk(container, where, sname, snum, out, tcount):
             if c is not None: walk(c, where, sname, snum, out, tcount)
 
 
+# Reference-list sort key (REF-12_5_1-001), shared with para_ops.py insert_ref (retro rows 11 and 23, VGGT D121.2):
+# a lower-case particle before the surname (de, van, von ...) is ignored, so "de Oliveira" sorts under O.
+REF_YR = r'(?:\d{4}[a-z]?|n\.d\.[a-z]?)'
+PARTICLE = re.compile(r'^(?:(?:de|da|das|do|dos|du|del|della|der|den|di|la|le|van|von|ter|ten)\s+)+')
+PERSON = re.compile(r"([A-Z][\w’'\-]+(?:\s(?:[a-z]{1,3}\s)?[A-Z][\w’'\-]+)*),\s(?:[A-Z]\.(?:[A-Z]\.|-[A-Z]\.)*)")
+
+
+def ref_parse(text):
+    """(author string, year, persons, sort key) of a reference entry, or None when no 'Author. Year.' is found."""
+    m = re.match(r'^(.+?)\.?\s+(' + REF_YR + r'|\[Year to be supplied by author\.\])\.', text)
+    if not m: return None
+    auth = m.group(1); yr = m.group(2).replace('n.d.', 'nd')
+    abbr = re.match(r'^([A-Z][A-Za-z+\-&]*[A-Z])\s*\(', auth)
+    persons = PERSON.findall(auth + '.')
+    lead = PARTICLE.sub('', auth)
+    key = (tuple(norm(x) for x in persons) if len(persons) > 1 else (norm(abbr.group(1) if abbr else lead.split('(')[0]),))
+    return auth, yr, persons, (key, yr)
+
+
+def ref_sortkey(text):
+    r = ref_parse(text)
+    return r[3] if r else None
+
+
 def norm(s):
     s = unicodedata.normalize('NFKD', s); s = ''.join(c for c in s if not unicodedata.combining(c))
     return re.sub(r'[^a-z]', '', s.lower())
@@ -284,19 +308,17 @@ class Audit:
     def citations(self):
         self.mark('PUB-2_1_5_1-001 REF-12_3_1-007 REF-12_5_1-002 REF-12_5_1-003 REF-12_3_1-006 REF-12_3_1-002 '
                   'REF-12_3_3-003 REF-12_3_1-010 REF-12_3_1-011 REF-12-006 PUB-2_1_5_1-003 REF-12_2-002 REF-12_3-001', 'citations')
-        YR = r'(?:\d{4}[a-z]?|n\.d\.[a-z]?)'
         entries = []
         for p in self.refs:
-            m = re.match(r'^(.+?)\.?\s+(' + YR + r'|\[Year to be supplied by author\.\])\.', p.text)
-            if not m: continue
-            auth = m.group(1); yr = m.group(2).replace('n.d.', 'nd')
+            r = ref_parse(p.text)
+            if not r: continue
+            auth, yr, persons, sortkey = r
             abbr = re.match(r'^([A-Z][A-Za-z+\-&]*[A-Z])\s*\(', auth)
-            persons = re.findall(r"([A-Z][\w’'\-]+(?:\s(?:[a-z]{1,3}\s)?[A-Z][\w’'\-]+)*),\s(?:[A-Z]\.(?:[A-Z]\.|-[A-Z]\.)*)", auth + '.')
             n_auth = len(persons) if persons else 1
             etal = ' et al' in auth
             first = abbr.group(1) if abbr else (persons[0] if persons else re.split(r',|\s&\s|\sand\s|\(', auth)[0].strip().rstrip('.'))
             entries.append(dict(key=norm(first), yr=yr, n=n_auth + (4 if etal else 0), text=p.text, sec=self.refsec[id(p)],
-                                sortkey=((tuple(norm(x) for x in persons) if len(persons) > 1 else (norm(abbr.group(1) if abbr else auth.split('(')[0]),)), yr)))
+                                persons=len(persons), etal=etal, sortkey=sortkey))
         cites = []
         CITE = re.compile(r"((?:[A-Z][\w’'\-]+)(?:\s(?:[A-Z][\w’'\-]+|de|da|van|von|del|of|the|and|&))*?(?:\set al\.)?)(?:,\s(?:eds?\.,\s)?|\s\()((?:\d{4}|n\.d\.)[a-z]?)(?=[\);,:.]|\s?\)|$)")
         texts = [(p.where, p.text) for p in self.paras if not self.refsec[id(p)] and not p.heading] + [('footnote ' + i, t) for i, _, t in self.footnotes]
@@ -555,6 +577,16 @@ class Audit:
             for a, b in zip(keys, keys[1:]):
                 if (a[0] > b[0]) or (a[0] == b[0] and a[1] > b[1] and a[1] != '?'):
                     self.add('REF-12_5_1-001', 'reference_order', 'Apply', 'reference list', f'Out of order: "{a[0]} {a[1]}" before "{b[0]} {b[1]}"')
+        # retro row 21 (VGGT D116b, D121.1; FAOSTYLE §12): up to ten authors, all of them; more than ten, the first seven + et al.
+        self.mark('REF-12-authors', 'reference_authors', 'author lists: all up to ten, first seven + et al. above ten')
+        for e in getattr(self, 'entries', []):
+            if e['etal'] and e['persons'] and e['persons'] != 7:
+                self.add('REF-12-authors', 'reference_authors', 'Verify', 'reference list',
+                         f'{e["persons"]} name(s) before "et al.": {e["text"][:90]}',
+                         'Up to ten authors: name all of them; more than ten: the first seven and "et al." (FAOSTYLE §12). Names from Crossref or the DOI record.')
+            elif not e['etal'] and e['persons'] > 10:
+                self.add('REF-12-authors', 'reference_authors', 'Verify', 'reference list',
+                         f'{e["persons"]} authors listed in full: {e["text"][:90]}', 'More than ten authors: the first seven and "et al." (FAOSTYLE §12).')
         for p in self.refs:
             t = p.text.strip()
             if not t.endswith('.') and not re.search(r'(https?://\S+|\])$', t):
