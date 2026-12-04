@@ -4,13 +4,17 @@ ops JSON list: {"op":"replace","find":regex-on-para-text,"old":..,"new":..,"expe
  {"op":"move_after","find":..,"dest":..,"pPr_from":regex}
  {"op":"set_after","find":..,"after":twips}
  {"op":"delete","find":..,"expect":n}                     remove whole paragraphs (e.g. unused abbreviation-list entries)
- {"op":"set_run","find":..,"old":..,"prop":"b"|"i"|..}     set a run property on exactly the text `old` (runs split at both ends)
+ {"op":"set_run","find":..,"old":..,"prop":"b"|"i"|..,"nth":k} set a run property on exactly the text `old` (k-th occurrence, default 1; runs split at both ends)
  {"op":"set_style","find":..,"pPr_from":regex,"pPr_style":style|null,"clear":[rPr tags]}
                                                           copy the paragraph properties of the first match of pPr_from
  {"op":"clear_run_prop","find":..,"props":[rPr tags]}       remove direct run properties (e.g. ["b","bCs"])
  {"op":"join_next","find":..}                              drop manual page breaks in the paragraph and join the next one to it
  {"op":"note_prefix","id":footnote_id,"text":..}           prefix a footnote's text (once)
-Filters on any op: "in_table": true|false, "style": paragraph style id, "txbx": regex on a text box's text.
+ {"op":"insert_after_table","find":..,"text":..,"template":regex}  new paragraph after the (outermost) table holding the match
+ {"op":"note_replace","find":..,"old":..,"new":..}         replace text inside footnote paragraphs (find = regex on note text)
+ {"op":"drop_orphan_media"}                              remove image relationships no drawing references (after deleting a figure)
+ {"op":"note_set_run","find":..,"old":..,"prop":..,"nth":k}  set_run inside footnote paragraphs (4 Dec 2026: note_replace across runs loses et al. italics)
+Filters on any op: "in_table": true|false, "style": paragraph style id, "txbx": regex on a text box's text, "drawing": true|false (paragraph holds an image).
 Every op takes "expect": n (default 1); a different count is a MISMATCH."""
 import sys,json,re,copy,docx
 from docx.oxml.ns import qn
@@ -108,8 +112,11 @@ def _split_run(r,cut):
     r2=copy.deepcopy(r); ts[0].text=tx[:cut]; r2.findall(T)[0].text=tx[cut:]
     for x in (ts[0],r2.findall(T)[0]): x.set('{http://www.w3.org/XML/1998/namespace}space','preserve')
     r.addnext(r2); return r2
-def set_run(p,old,prop):
+def set_run(p,old,prop,nth=1):
     s=''.join(x.text or '' for x in own_ts(p)); i=s.find(old)
+    for _ in range(nth-1):
+        if i<0: break
+        i=s.find(old,i+1)
     if i<0: return 0
     j=i+len(old)
     for _ in range(2):  # split at both ends
@@ -126,15 +133,16 @@ def set_run(p,old,prop):
 def run(src,dst,ops,log):
     d=docx.Document(src); ok=True
     for o in ops:
-        ps=[p for p in paras(d) if re.search(o.get('find','.^') if o['op']!='note_prefix' else '.^',text(p))]
+        ps=[p for p in paras(d) if re.search(o.get('find','.^') if o['op'] not in ('note_prefix','note_replace') else '.^',text(p))]
         if o.get('in_table') is not None: ps=[p for p in ps if _in_table(p)==o['in_table']]
         if o.get('style'): ps=[p for p in ps if _sty(p)==o['style']]
         if o.get('txbx'): ps=[p for p in ps if p.find('.//'+qn('w:txbxContent')) is not None and re.search(o['txbx'],_alltext(p))]
+        if o.get('drawing') is not None: ps=[p for p in ps if (p.find('.//'+qn('w:drawing')) is not None)==o['drawing']]  # 4 Dec 2026: target an image paragraph (no text)
         n=0
         if o['op']=='replace':
             for p in ps: n+=replace(p,o['old'],o['new'])
         elif o['op']=='set_run':
-            for p in ps: n+=set_run(p,o['old'],o['prop'])
+            for p in ps: n+=set_run(p,o['old'],o['prop'],o.get('nth',1))
         elif o['op']=='set_style':
             pf=next(p for p in paras(d) if re.search(o['pPr_from'],text(p)) and (not o.get('pPr_style') or _sty(p)==o['pPr_style']))
             for p in ps:
@@ -173,6 +181,26 @@ def run(src,dst,ops,log):
                 if tt and not (tt[0].text or '').startswith(o['text']):
                     tt[0].text=o['text']+(tt[0].text or ''); tt[0].set('{http://www.w3.org/XML/1998/namespace}space','preserve'); n+=1
             if not hasattr(fp,'element'): fp._blob=_et.tostring(root,xml_declaration=True,encoding='UTF-8',standalone=True)
+        elif o['op']=='drop_orphan_media':  # 4 Dec 2026 (VGGT Annex 1): drop image relationships no drawing uses any more (a deleted third-party map stayed in the package)
+            from lxml import etree as _et
+            xml=_et.tostring(d.element).decode()
+            for rid,rel in list(d.part.rels.items()):
+                if rel.reltype.endswith('/image') and ('"%s"'%rid) not in xml:
+                    d.part.drop_rel(rid) if hasattr(d.part,'drop_rel') else d.part.rels.pop(rid); n+=1
+        elif o['op']=='note_set_run':  # 4 Dec 2026 (VGGT, Annex 1 round): run property inside a footnote paragraph
+            fp=next(rel.target_part for rel in d.part.rels.values() if rel.reltype.endswith('/footnotes'))
+            from lxml import etree as _et
+            root=fp.element if hasattr(fp,'element') else _et.fromstring(fp.blob)
+            for fq in root.iter(W):
+                if re.search(o['find'],text(fq)): n+=set_run(fq,o['old'],o['prop'],o.get('nth',1))
+            if not hasattr(fp,'element'): fp._blob=_et.tostring(root,xml_declaration=True,encoding='UTF-8',standalone=True)
+        elif o['op']=='note_replace':  # 3 Dec 2026 (VGGT finalization): replace text inside footnotes; find = regex on a note paragraph
+            fp=next(rel.target_part for rel in d.part.rels.values() if rel.reltype.endswith('/footnotes'))
+            from lxml import etree as _et
+            root=fp.element if hasattr(fp,'element') else _et.fromstring(fp.blob)
+            for fq in root.iter(W):
+                if re.search(o['find'],text(fq)): n+=replace(fq,o['old'],o['new'])
+            if not hasattr(fp,'element'): fp._blob=_et.tostring(root,xml_declaration=True,encoding='UTF-8',standalone=True)
         elif o['op']=='delete':  # remove whole paragraphs (30 Nov 2026, FAO27112026: unused abbreviation-list entries)
             for q in ps: q.getparent().remove(q); n+=1
         elif o['op']=='set_after':
@@ -183,6 +211,19 @@ def run(src,dst,ops,log):
                 q=newpara(tpl,o['text'])
                 if o.get('after') is not None: set_after(q,o['after'])
                 p.addnext(q); n+=1
+        elif o['op']=='insert_after_table':  # 3 Dec 2026 (VGGT finalization): new paragraph after the table that holds a matching paragraph (source lines under tables)
+            tpl=next(p for p in paras(d) if re.search(o['template'],text(p)))
+            done=set()
+            for p in ps:
+                tb=p.getparent()
+                while tb is not None and tb.tag!=qn('w:tbl'): tb=tb.getparent()
+                while tb is not None and tb.getparent() is not None and tb.getparent().tag!=qn('w:body'):
+                    tb=tb.getparent()  # outermost table
+                    while tb is not None and tb.tag!=qn('w:tbl'): tb=tb.getparent()
+                if tb is None or id(tb) in done: continue
+                done.add(id(tb)); q=newpara(tpl,o['text'])
+                if o.get('after') is not None: set_after(q,o['after'])
+                tb.addnext(q); n+=1
         elif o['op']=='move_after':
             dest=[p for p in paras(d) if re.search(o['dest'],text(p))]
             src_p=ps[0]; pf=next(p for p in paras(d) if re.search(o['pPr_from'],text(p)))
