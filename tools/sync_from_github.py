@@ -4,6 +4,7 @@ GitHub (fdefoglio/FAO_part2_LTJ) is the source of truth; a plugin copy goes stal
   skills/<name>/**            -> C:\\Users\\User\\.claude\\skills\\<name>\\      (user-level skills, read from disk by Claude Code)
   tools/** (not data/)        -> C:\\Temp\\Research-LE\\_tools\\
   docs/FAO_series_defaults.md -> C:\\Temp\\Research-LE\\FAO_series_defaults.md
+  docs/job_template/**        -> C:\\Temp\\Research-LE\\_template\\       (files of a new job folder)
   FAO_single_run_manuscript_procedure_JWGD.md -> ...\\skills\\fao-manuscript-editing\\references\\final-check-jwgd.md
 Only files that differ are replaced; the old copy goes to C:\\Temp\\Research-LE\\_sync_backup\\<timestamp>\\ (never inside a skill folder). Dry run by default.
 
@@ -48,6 +49,8 @@ def target(path):
                 os.path.join(SKILLS, 'fao-manuscript-editing'))
     if path == 'docs/FAO_series_defaults.md':
         return os.path.join(JOBS, 'FAO_series_defaults.md'), JOBS
+    if parts[0] == 'docs' and len(parts) > 2 and parts[1] == 'job_template':   # new-job template (VGGT retro row 25)
+        return os.path.join(JOBS, '_template', *parts[2:]), JOBS
     return None, None
 
 

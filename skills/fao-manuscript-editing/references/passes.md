@@ -93,6 +93,11 @@ and when a checkpoint fails.
   (precision), enumeration lead-ins (allow_enum_leadin_exception). Three residual
   >34-word sentences with logged exceptions is a normal outcome — a short
   exceptions list in the technical review report, not a failure.
+- New subject at a split (VGGT D110, series default S18): do not repeat the previous
+  sentence's head noun and do not open with This/These/There + verb. Pick up the noun
+  with a qualifier ("Suitable forms include…", "Options include…") and check both
+  halves against the 34-word cap. The `sentence_cap` gate (`run_gates.py`) checks the
+  cap again on the DOCX.
 
 ## 5. 001NM3 — verification
 

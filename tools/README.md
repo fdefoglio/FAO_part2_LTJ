@@ -4,7 +4,10 @@ Scripts for the FAO guide edit (from the VGGT job, Nov 2026, made job-neutral on
 
 - `run_gates.py`: one command for every delivery gate; writes `GATE_REPORT.md`.
 - `series_defaults_check.py`: counts the series defaults in `docs/FAO_series_defaults.md`.
-- `package_delivery.py`: `DELIVERY\<doc>\REF<epoch>_<name>_Edited.docx` and `_CommentSheet.xlsx`. Refuses without a clean `GATE_REPORT.md` and a final-check receipt for the exact file (`--skip-final-check REASON` for a document with no labelled export).
+- `package_delivery.py`: `DELIVERY\<doc>\REF<epoch>_<name>_Edited.docx` and `_CommentSheet.xlsx`. Refuses without a clean `GATE_REPORT.md` and a final-check receipt for the exact file (`--skip-final-check REASON` for a document with no labelled export). `--finalization REASON` (Phase 12, author answers): a diff receipt instead of Phase 10, previous files to `backup\`, the SEND zip. `--tracked FILE`: the Word-compare copy for the client, only with its `word_compare.ps1` sidecar for the exact file.
+- `finalize_sheet.py`: the returned author sheet with Status and Editor note from a notes TSV, plus Overview counts (Phase 12; `--no-answer` for a blank sheet).
+- `sentence_cap.py`: sentences over 34 words introduced by the edit (FAIL) or carried over from the original (Verify). Run by `run_gates.py`.
+- `word_compare.ps1`: Word Compare of version 0 against the delivered version (`-Unwrap` for text boxes); writes a sha256 sidecar `<Out>.json`.
 - `final_check_receipt.py`: writes and verifies `FINAL_CHECK_RECEIPT.md` (sha256 of the delivered DOCX, open Editor items; PASS only with 0 open).
 - `fill_final_check.py`: fills the placeholders of the JWGD final-check procedure from the job, for the fresh Opus session Frans starts for Phase 10.
 - `apply_edits.py`: the label-keyed edit applier for Phases 3–4 (`edits_*.py` lists, optional `globals_Z.py`); writes the master and `edit_log.csv`.
@@ -23,6 +26,8 @@ GitHub is the source of truth for the skills and scripts; a plugin copy goes sta
 
 The heading and pronoun scans (G5, G6) live in `skills/fao-pre-export-cleanup/scripts/hp_checks.py` and run from `fao_extra_checks.py`.
 
-`word_round.py` (numbered Word-phase rounds) is used through `skills/fao-word-phase`. Its gate inputs come from the job's `job_config.json` `"gates"` block (`original`, `master`, `source_md`, `sheet`, `top`, optional `series_verified`).
+`word_round.py` (numbered Word-phase rounds) is used through `skills/fao-word-phase`. Its gate inputs come from the job's `job_config.json` `"gates"` block (`original`, `master`, `source_md`, `sheet`, `top`, optional `series_verified`; `master`/`source_md` may be `"n/a: <reason>"`), plus `"exceptions"` (ruled findings with their decision numbers) and `"heading_abbr_exceptions"`. `start` refuses without `original`, `sheet` and `top` unless `--no-gates "<reason>"` is given.
+
+`docs/job_template/` holds files for a new job folder; `sync_from_github.py` copies them to `C:\Temp\Research-LE\_template\`.
 
 `docx_audit.py` reads `fao_recommended_words.json` from its own folder when it is there (the local `_tools` copy; it is not in this repository) for the Appendix 2 wrong-form check; without it that check is skipped.
