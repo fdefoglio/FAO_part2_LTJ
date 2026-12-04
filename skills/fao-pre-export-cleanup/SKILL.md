@@ -66,7 +66,7 @@ Work in the job folder; the author's file in `original_from_author\` is never ch
    (Tested on this job's version 0: 56 bold paragraphs, 99 note runs and 6 stray-colour runs fixed, text unchanged; docx_audit Apply fell from 84 to 26.) `spacing_normalise.py` is VGGT-only and is not part of this step.
 6. **Verify version 0**:
    - run the gates for the baseline: `python -X utf8 ..\_tools\run_gates.py <v0>.docx --original <author file> --top "Heading 1" --out PREFLIGHT\_pre-export\GATE_REPORT_v0.md`. Before the edit the remaining FAIL rows are the author's own text (weak openers, NOCS names, note indicators before punctuation); they go to the edit, not to the clean-up;
-   - run `..\_tools\series_defaults_check.py <v0>.docx` and put its one-line "series defaults: confirm" row (counts) in the decision table, with `..\FAO_series_defaults.md` (S1–S24) as the default;
+   - run `..\_tools\series_defaults_check.py <v0>.docx` and put its one-line "series defaults: confirm" row (counts) in the decision table, with `..\FAO_series_defaults.md` (S1–S25) as the default;
    - rerun both dry runs on `REF<epoch>_<short>.docx`: the A counts are 0 (held cases excepted) and the approved B1/E1 rows are gone;
    - refresh the ToC (`update_lists.py --check` from the thesis tools, or F9 on the ToC only, never Ctrl+A F9) and check no blank or bold ToC lines;
    - Frans opens it in Word and does any Word-only item.
@@ -98,7 +98,7 @@ At setup, after version 0, create the job's **live comment sheet**: a private cl
 
 ## Shared pieces this skill relies on (all in `C:\Temp\Research-LE\`, and in the GitHub repo `fdefoglio/FAO_part2_LTJ`, branch `fao-pre-export-cleanup`)
 
-- `FAO_series_defaults.md`: 22 rulings from the VGGT job (S1–S24), read at Phase 0b of `fao-manuscript-editing`.
+- `FAO_series_defaults.md`: 22 rulings from the VGGT job (S1–S25), read at Phase 0b of `fao-manuscript-editing`.
 - `_tools\series_defaults_check.py`: counts the detectable defaults in a DOCX.
 - `_tools\run_gates.py`: runs docx_audit, thv_scan, nocs_check, notes_scan, footnote gates, label check, sheet-quote check, acronym audit and heading map; writes `GATE_REPORT.md`.
 - `_tools\package_delivery.py`: `DELIVERY\<doc>\REF<epoch>_<name>_Edited.docx` and `_CommentSheet.xlsx`; refuses if the gate report is not clean.

@@ -168,20 +168,17 @@ sheet, which stays with the editor.
 2. **Send.** The first four columns are never edited or reordered after sending.
 3. **Return.** The author adds a fifth column, `Remarks`, with an answer per row.
    The remark is the instruction.
-4. **Finalise.** Append `Status` (`Implemented` · `Implemented — author query` ·
-   `Implemented editorially` · `Flagged — no change`) and `Implementation note`
-   (what was done, where). Fixes found outside the sheet during finalisation are
-   appended as rows `E1`, `E2`, …
-5. **Verify.** Check every implemented response against the manuscript: does the
-   promised change actually appear at the referenced position? Record the check
-   per row; the status-appended sheet is the audit record that nothing was
-   dropped silently.
-6. **Implement in the deliverable.** Apply confirmed changes to the final DOCX
-   (author-supplied abstracts and entries inserted without re-editing their
-   substance — language editing only, logged).
-7. **Re-flag leftovers.** Pending items return to the next round's sheet; declined
-   items are recorded as accepted with the reason noted in the technical review
-   report.
+4. **Finalise.** Add `Status` (`Implemented` · `Partly implemented` · `Not
+   implemented`) and `Editor note`. The Editor note says, in plain English, what was
+   done and where, or why not. Authors' Remarks stay unchanged. A row the author's
+   answer made unnecessary: `Implemented`, note "No longer needed" (D121.4). A sheet
+   returned blank: every row "Not implemented: no answer received", and the document
+   goes out as edited (D116a). `tools/finalize_sheet.py` adds both columns and the
+   Overview counts from a notes TSV, and refuses on a missing or unknown ID, a Status
+   outside this list, or changed question columns (`--no-answer` for a blank sheet).
+5. **Verify** each row against the delivered file (`sheet_quote_check.py` in the gates).
+6. **No second question round:** open points stay on the returned sheet (memory
+   `fao-finalization-delivery`; the whole round is Phase 12 in SKILL.md).
 
 ## After the round
 

@@ -95,6 +95,16 @@ changes, the rectified manuscript cannot be imported and the work is worthless.
 `et al.` in the list is allowed only if >10 authors (list first 7); otherwise name
 all authors.
 
+**Author lists: up to ten authors, all of them; more than ten, the first seven and
+"et al." (FAOSTYLE §12).** Take missing names from Crossref or the DOI record. This
+applies to new and completed entries too (VGGT D116b, D121.1: ruled twice).
+`docx_audit.py` (REF-12-authors) lists as Verify any entry with a number of names
+other than seven before "et al.", or more than ten names in full.
+
+**Sort order:** a surname with a lower-case particle (de, van, von …) is sorted under
+the main name ("de Oliveira" under O; series default S25, VGGT D121.2), as docx_audit
+REF-12_5_1-001 checks. In Word, `para_ops.py` `insert_ref` puts a new entry at its place.
+
 ## Decision procedure
 
 0. LABEL CHECK: extract `^\[(\d+)\]` from the source and store the sequence.

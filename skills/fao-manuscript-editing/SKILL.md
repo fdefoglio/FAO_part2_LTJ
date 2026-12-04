@@ -246,7 +246,11 @@ on every split and again on the delivered file:
 
 1. **001NM2B validation.** A split whose second sentence opens with a blocked
    opener fails 002ThV. Rephrase at the split point (name the referent), or try
-   another split, or fall back to no split.
+   another split, or fall back to no split. When a split needs a new subject, do
+   not repeat the previous sentence's head noun and do not open with
+   This/These/There + verb. Pick up the noun with a qualifier ("Suitable forms
+   include…", "Options include…") and check both halves against the 34-word cap
+   (VGGT D110; series default S18). The `sentence_cap` gate checks the cap on the DOCX.
 2. **002ThV pass.** Scan the whole text, not only the splits: the author's own
    "This includes…" and "These may include…" are fixed the same way.
 3. **Delivery check (Phase 9, and every later round).** Run the scan on the
@@ -660,6 +664,9 @@ Phase 9  DOCX handoff + NOCS delivery gate (Apply 0) + post-edit
          acronym/foreign-language audit (flag list only)
 Phase 10 final check, REQUIRED before delivery — JWGD single-run procedure run in a fresh Opus
          session Frans starts (findings only); job session fixes, writes the receipt; package_delivery.py refuses without it
+Phase 11 retro (fresh Opus session; patch table; one PR)
+Phase 12 finalization round: author answers → numbered rounds → same sheet + Status and Editor note
+         → package_delivery.py --finalization → SEND zip → Gmail draft without attachment
 ```
 
 Pass parameters, decision sequences, exact regexes and phase receipts are in
@@ -775,7 +782,7 @@ For every document, reuse or run the preflight as set out in "FAOSTYLE
 preflight — rule register". State per document whether it was reused (with
 the matching checksum) or rerun.
 
-**Series defaults.** Read `docs/FAO_series_defaults.md` (S1–S24: rulings Frans made on earlier FAO guides) and run `tools/series_defaults_check.py` on the working DOCX. Raise **one** decision row, "series defaults: confirm", with the counts; the defaults stand unless Frans overrides one, and an override is logged in the job's `DECISIONS.md` and `job_config.json`, not in the defaults file. Put to Frans only what is new or different. Topic terms (a long form, "states", a capitalised group name) are job rulings, not defaults.
+**Series defaults.** Read `docs/FAO_series_defaults.md` (S1–S25: rulings Frans made on earlier FAO guides) and run `tools/series_defaults_check.py` on the working DOCX. Raise **one** decision row, "series defaults: confirm", with the counts; the defaults stand unless Frans overrides one, and an override is logged in the job's `DECISIONS.md` and `job_config.json`, not in the defaults file. Put to Frans only what is new or different. Topic terms (a long form, "states", a capitalised group name) are job rulings, not defaults.
 
 Then check the heading architecture before any editing. Heading defects are
 cheap to fix now and expensive later: a level change after editing has
@@ -1092,7 +1099,9 @@ other findings as a flag list.
 `powershell -NoProfile -File ..\_tools\word_compare.ps1 -Original WORK\REF<epoch>_<short>.docx -Revised WORK\WORD\vNN.docx -Out DELIVERY\REVIEW_TRACKED\<short>_TRACKED_v0_vs_vNN.docx`
 - Word level, text only, author "Editor". It takes about a minute. Check the output: `testzip` clean, `w:ins`/`w:del` counts in `word/document.xml` and `footnotes.xml`, and the revision count the script prints. Report those to Frans; it is a review copy only, never the delivery file.
 - The script sets Word to no repagination, Draft view and markup hidden before saving. Without these the save stalled for 2 hours on the FAO27112026 file (1,679 revisions, text boxes, 9 tables) although the compare itself took 17 s. Do not remove them. Run it with `run_in_background` and a 10-minute limit; if the file is not written by then, stop only the Word process the script started (never `Stop-Process` by name) and tell Frans.
-- Redo it after any later Word round (Phase 10 fixes), so the copy always matches the delivered file. It is not covered by the receipt and not packaged to the client.
+- Redo it after any later Word round (Phase 10 fixes), so the copy always matches the delivered file.
+- Use `-Unwrap` when the coverage check found text boxes: both inputs are unwrapped into ordinary paragraphs (`unwrap_textboxes.py`, temp copies) before the compare, or a guide with text boxes compares badly (VGGT D106).
+- It is a review copy by default. When Frans asks, it also goes to the client, named `REF<epoch>_<original name>_Tracked.docx`, and the request is logged in `DECISIONS.md` (VGGT D35, FAO27112026 D60: two jobs out of two sent one). It must compare version 0 with the exact delivered file: `word_compare.ps1` writes `<Out>.json` with the sha256 of both inputs and the revision count, and `package_delivery.py --tracked <file>` refuses unless its Revised hash is the `--edited` file's. The packager also moves older `*_Tracked.docx` / `*_track_changes.docx` in `DELIVERY\<doc>\` to `backup\` (VGGT D118: the 11 Nov copies were left in DELIVERY, stale).
 
 ### Phase 10 — Final check (required before delivery; decision 29, 28 Nov 2026)
 
@@ -1134,11 +1143,18 @@ procedure's own rules. `--skip-final-check "<reason>"` exists for a document tha
 labelled export (for example a translation); it is printed in the delivery folder and
 logged in `DECISIONS.md`, and Frans is told.
 
+A finalization round limited to author answers uses `package_delivery.py --finalization "<reason>"`
+(Phase 12); a round that changes anything else runs Phase 10 again. `--finalization` needs the gate
+report of exactly the delivered version, CLEAN through the logged exceptions, and writes
+`FINALIZATION_RECEIPT.md` from `word_round.py diff v00 vNN` in place of a full JWGD run. It moves the
+previous delivery files to `backup\<date>_before_final_delivery\<doc>\` itself, keeps their REF epoch,
+and builds the SEND zip (VGGT D118, D120: DELIVERY was replaced by hand twice without a receipt).
+
 ### Phase 11 — Retro: carry what this job taught into the skills (decision 36, 28 Nov 2026)
 
 Rulings that live only in `DECISIONS.md` are lost to the next job: the skill never sees them, and Frans then pays for the same fixes again. Nothing runs in the background; this phase and the two rules below are the whole mechanism.
 
-**Rule A, tag every ruling when it is made.** Each row in `DECISIONS.md` carries a scope: `job` (this report only), `house` (all FAO reports; the client guide does not override it) or `skill` (a skill, tool, template or register must change). The model decides the tag when Frans rules, not at the end. Every `skill` row is also appended at once to `SKILL_CANDIDATES.md` in the job folder: date, decision number, what happened, the file to change (skill, tool or register) and the exact rule or code to add.
+**Rule A, tag every ruling when it is made.** Each row in `DECISIONS.md` carries a scope: `job` (this report only), `house` (all FAO reports; the client guide does not override it) or `skill` (a skill, tool, template or register must change). The model decides the tag when Frans rules, not at the end. Every `skill` row is also appended at once to `SKILL_CANDIDATES.md` in the job folder: date, decision number, what happened, the file to change (skill, tool or register) and the exact rule or code to add. The Settled table has a Scope column (`job` / `house` / `skill`; template `docs/job_template/DECISIONS.md`). Every item number gets its own row with the ruling in words; "accepted" alone is not a record (VGGT: 0 of 122 rows tagged; items 45, 49 and 70–74 had no row; rows 46–47 said only "accepted").
 
 **Rule B, repeated fixes count.** A fix type asked for three or more times (the same kind of bold, box, caption, cross-reference or spacing fix, in Word rounds or in the markdown) is a `skill` candidate even if Frans never called it general. `fao-word-phase` logs these as it goes.
 
@@ -1150,6 +1166,20 @@ Rulings that live only in `DECISIONS.md` are lost to the next job: the skill nev
 4. Claude shows that table to Frans in the reply format of `CLAUDE.md` (status line, table, answer by number). Nothing is applied without his answer.
 5. Approved patches go into the skills, tools and templates in one branch and one pull request against `main`; after the merge, `sync_from_github.py --apply`. Record the numbers and the PR in `DECISIONS.md`; rows not approved stay in `SKILL_CANDIDATES.md` marked "declined" with the date.
 6. The handover says "Retro (Phase 11): not run / done, PR <n>". A job is not called closed while it says "not run".
+
+### Phase 12 — Finalization round: author answers (VGGT D116–118, D120–122, 3–4 Dec 2026)
+
+When the author returns the comment sheet after delivery, the answers are applied as Word rounds and the same sheet goes back with what was done. There is no second question round: open points are reported on the sheet (memory `fao-finalization-delivery`).
+
+1. Save the returned workbooks in `WORK\AUTHOR_RESPONSES_<date>\`; check that no question text changed (the first four columns must equal the sheet that was sent; `finalize_sheet.py` checks this again in step 4).
+2. Triage in `TRIAGE.md`: A, apply as given; B, needs a ruling. Put the B items to Frans as one decision table.
+3. Per document, `word_round.py start` on the current DELIVERY file (= `v00`) in `ROUNDS\<DOC>\`, with the gate inputs filled (`fao-word-phase` rule 5; `sheet` = the returned sheet's TSV export; `master`/`source_md` = `"n/a: Word edits after delivery"` where there is no markdown). Apply the answers as rounds (catalogue rows "Author answer in the text / in a footnote", "New reference entry"); the toc round runs last where there is a ToC (`fao-word-phase` rule 6b).
+4. Fill the same sheet's Status and Editor note: write `WORK\<doc>_status.tsv` (ID, Status, Editor note) while applying, then `finalize_sheet.py --returned <returned>.xlsx --sent <sheet as sent>.xlsx --notes WORK\<doc>_status.tsv --out WORK\delivery_build\<name>_CommentSheet.xlsx` (`--no-answer` for a sheet returned blank). Status and notes follow `references/comment-sheet.md` "Build, return and finalisation".
+5. `package_delivery.py --finalization "<reason>" --gate <vNN>_GATE_REPORT.md --zip <name>_FINALIZED_<date>.zip …` per document: it backs up the previous DELIVERY files, replaces them, writes `FINALIZATION_RECEIPT.md` and adds the files to `DELIVERY\SEND_<date>\` (Phase 10, last paragraph). Add `--tracked` only when Frans asks for the tracked copy.
+6. The zip is the same for every document of the delivery (give the same `--zip`).
+7. Write a Gmail draft in the thread without an attachment; Frans attaches the files and sends (house rule H9). Claude never sends.
+
+On a later author round, repeat these steps, and re-read every Editor note of the documents touched for reasons that are now stale (VGGT: the S4 note was trimmed on 4 Dec).
 
 ## Editor action vs author action
 
