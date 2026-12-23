@@ -6,7 +6,7 @@ Scripts for the FAO guide edit (from the VGGT job, Nov 2026, made job-neutral on
 - `series_defaults_check.py`: counts the series defaults in `docs/FAO_series_defaults.md`.
 - `package_delivery.py`: `DELIVERY\<doc>\REF<epoch>_<name>_Edited.docx` and `_CommentSheet.xlsx`. Refuses without a clean `GATE_REPORT.md` and a final-check receipt for the exact file (`--skip-final-check REASON` for a document with no labelled export). `--finalization REASON` (Phase 12, author answers): a diff receipt instead of Phase 10, previous files to `backup\`, the SEND zip. `--tracked FILE`: the Word-compare copy for the client, only with its `word_compare.ps1` sidecar for the exact file.
 - `finalize_sheet.py`: the returned author sheet with Status and Editor note from a notes TSV, plus Overview counts (Phase 12; `--no-answer` for a blank sheet).
-- `sentence_cap.py`: sentences over 34 words introduced by the edit (FAIL) or carried over from the original (Verify). Run by `run_gates.py`.
+- `sentence_cap.py`: sentences over 34 words introduced by the edit (FAIL) or carried over from the original (Verify). Run by `run_gates.py`, and by `word_round.py round --dry` before a version is written.
 - `word_compare.ps1`: Word Compare of version 0 against the delivered version (`-Unwrap` for text boxes); writes a sha256 sidecar `<Out>.json`.
 - `final_check_receipt.py`: writes and verifies `FINAL_CHECK_RECEIPT.md` (sha256 of the delivered DOCX, open Editor items; PASS only with 0 open).
 - `fill_final_check.py`: fills the placeholders of the JWGD final-check procedure from the job, for the fresh Opus session Frans starts for Phase 10.
@@ -15,6 +15,7 @@ Scripts for the FAO guide edit (from the VGGT job, Nov 2026, made job-neutral on
 - `csv_to_ops.py`: the final check's `*_editor_changes.csv` as `replace` ops (used by `word_round.py round --csv`).
 - `toc_update.py`: updates every ToC field through Word COM (the `toc` step of `word_round.py`; needs Word and pywin32).
 - `docx_audit.py`, `thv_scan.py`, `nocs_check.py`, `notes_scan.py`, `footnote_check.py`, `footnote_format.py`, `check_labels.py`, `sheet_quote_check.py`, `acr_*.py`, `heading_map.py`: the gates.
+- `docx_audit.py` also reports, as Verify, letters after the year that do not follow the order of first citation (REF-12_5_1-letters) and full references in notes that differ from, or are missing in, the reference list (REF-note-list).
 - `apply_phase9.py`: Phase 9 for one document; ported to editor_tool v3.4 (imports a v3.4 export, applies the DOCX action sheet by script).
 - `sheet_renumber.py`: renumbers box, table and figure numbers in the comment-sheet rows after the text was renumbered.
 

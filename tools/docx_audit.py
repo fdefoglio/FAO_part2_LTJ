@@ -118,20 +118,27 @@ def walk(container, where, sname, snum, out, tcount):
 
 # Reference-list sort key (REF-12_5_1-001), shared with para_ops.py insert_ref (retro rows 11 and 23, VGGT D121.2):
 # a lower-case particle before the surname (de, van, von ...) is ignored, so "de Oliveira" sorts under O.
-REF_YR = r'(?:\d{4}[a-z]?|n\.d\.[a-z]?)'
+# The full stop after the year is matched by the caller, so "n.d." is written here without its last one (retro R2 row 2).
+REF_YR = r'(?:\d{4}[a-z]?|n\.d(?:\.[a-z])?)'
 PARTICLE = re.compile(r'^(?:(?:de|da|das|do|dos|du|del|della|der|den|di|la|le|van|von|ter|ten)\s+)+')
+norm_year = lambda y: re.sub(r'^n\.d\.?', 'nd', y)  # 'nd' sorts after every dated work by the same author
 PERSON = re.compile(r"([A-Z][\w’'\-]+(?:\s(?:[a-z]{1,3}\s)?[A-Z][\w’'\-]+)*),\s(?:[A-Z]\.(?:[A-Z]\.|-[A-Z]\.)*)")
+
+
+def author_key(auth):
+    """(persons, sort key) of the author string of a reference entry."""
+    abbr = re.match(r'^([A-Z][A-Za-z+\-&]*[A-Z])\s*\(', auth)
+    persons = PERSON.findall(auth + '.')
+    lead = PARTICLE.sub('', auth)
+    return persons, (tuple(norm(x) for x in persons) if len(persons) > 1 else (norm(abbr.group(1) if abbr else lead.split('(')[0]),))
 
 
 def ref_parse(text):
     """(author string, year, persons, sort key) of a reference entry, or None when no 'Author. Year.' is found."""
     m = re.match(r'^(.+?)\.?\s+(' + REF_YR + r'|\[Year to be supplied by author\.\])\.', text)
     if not m: return None
-    auth = m.group(1); yr = m.group(2).replace('n.d.', 'nd')
-    abbr = re.match(r'^([A-Z][A-Za-z+\-&]*[A-Z])\s*\(', auth)
-    persons = PERSON.findall(auth + '.')
-    lead = PARTICLE.sub('', auth)
-    key = (tuple(norm(x) for x in persons) if len(persons) > 1 else (norm(abbr.group(1) if abbr else lead.split('(')[0]),))
+    auth = m.group(1); yr = norm_year(m.group(2))
+    persons, key = author_key(auth)
     return auth, yr, persons, (key, yr)
 
 
@@ -143,6 +150,55 @@ def ref_sortkey(text):
 def norm(s):
     s = unicodedata.normalize('NFKD', s); s = ''.join(c for c in s if not unicodedata.combining(c))
     return re.sub(r'[^a-z]', '', s.lower())
+
+
+def split_year(yr):
+    """'2024b' -> ('2024', 'b'), 'nd' -> ('nd', ''), 'nda' -> ('nd', 'a')."""
+    m = re.match(r'(\d{4}|nd)([a-z]?)$', yr)
+    return m.groups() if m else (yr, '')
+
+
+# an author-date citation with all its years: "FAO, 2021a, 2021b", "FAO (2021a and 2021b)", "FAO, 2021a, b"
+LETTER_CITE = re.compile(r"((?:[A-Z][\w’'\-]+)(?:\s(?:[A-Z][\w’'\-]+|de|da|van|von|del|of|the|and|&))*?(?:\set al\.)?)(?:,\s(?:eds?\.,\s)?|\s\()"
+                         r"((?:\d{4}|n\.d\.)[a-z]?(?:(?:,\s?|\sand\s)(?:(?:\d{4}|n\.d\.)[a-z]?|[a-z])(?![\w]))*)(?=[\);,:.]|\s?\)|$)")
+
+
+def after_year(runs):
+    """(author string, year, text after the year, italic flag per character) of a full reference "Author. Year. Title ...",
+    without its web address and [Cited ...] note; None when the runs hold no such reference."""
+    t = ''.join(x[0] for x in runs); fl = [bool(x[2]) for x in runs for _ in x[0]]
+    lead = re.match(r'\s*(?:(?:See(?: also)?|For example|E\.g\.)[,:]?\s+)?', t).end()
+    m = re.match(r'([^\s].*?)\.\s+(' + REF_YR + r')\.\s+(?=\S)', t[lead:])
+    if not m: return None
+    t2, f2 = t[lead + m.end():], fl[lead + m.end():]
+    keep = [True] * len(t2)
+    for x in re.finditer(r'\[(?:Cited|Access date)[^\]]*\]\.?|https?://\S+|\bdoi:\s?\S+', t2):
+        keep[x.start():x.end()] = [False] * (x.end() - x.start())
+    return m.group(1), norm_year(m.group(2)), ''.join(c for c, k in zip(t2, keep) if k), [f for f, k in zip(f2, keep) if k]
+
+
+def ital_span(t, fl):
+    """(text before the first italic character, first to last italic character, text after it)."""
+    k = [i for i, f in enumerate(fl) if f and t[i].strip()]
+    return (t[:k[0]], t[k[0]:k[-1] + 1], t[k[-1] + 1:]) if k else ('', '', t)
+
+
+def cut(s, n=70):
+    return s if len(s) <= n else s[:n - 1] + '…'
+
+
+def note_positions(p):
+    """[(offset in the paragraph's own text, footnote id)] in reading order; offsets as in runs_of()."""
+    out, pos = [], 0
+    for r in p.iter(W + 'r'):
+        a = r.getparent()
+        while a is not None and a is not p and a.tag not in (W + 'txbxContent', MC + 'Fallback'): a = a.getparent()
+        if a is not p: continue
+        for x in r:
+            if x.tag == W + 't': pos += len(x.text or '')
+            elif x.tag == W + 'tab': pos += 1
+            elif x.tag == W + 'footnoteReference': out.append((pos, x.get(W + 'id')))
+    return out
 
 
 class Audit:
@@ -596,6 +652,118 @@ class Audit:
         heads = [p.text.strip().lower() for p in self.paras if p.heading]
         if 'further reading' in heads and 'bibliography' not in heads:
             self.add('PUB-2_1_5_1-010', 'bibliography_structure', 'Apply', 'reference list', 'Further reading without an overall "Bibliography" title.')
+
+    # ------------------------------------------------------------ letters after the year, notes against the list
+    def _note_refs(self):
+        """[(note id, paragraph element, author string, year, text after the year, italic flags)] for each full reference in a note.
+        A full reference is "Author. Year. Title ..."; the full stop before the year keeps prose ("... until 2020. It ...") out."""
+        out = []
+        for i, ps, _ in self.footnotes:
+            for p in ps:
+                r = after_year(runs_of(p))
+                if r: out.append((i, p) + r)
+        return out
+
+    def reference_letters(self):
+        """Retro R2 row 4 (FAO27112026 F3, F4; FAOSTYLE 12.5.1): 2024a is the work cited first, notes included in reading
+        order; an uncited work (Further reading) comes after the cited ones."""
+        self.mark('REF-12_5_1-letters', 'reference_letters', 'letters after the year follow the order of first citation')
+        entries = getattr(self, 'entries', [])
+        groups = collections.defaultdict(list)
+        for e in entries:
+            base, letter = split_year(e['yr'])
+            # works cited as "Name et al." share their letters whatever the co-authors are
+            if letter: groups[((e['key'], 'et al.') if e['n'] > 3 else e['sortkey'][0], base)].append((letter, e))
+        groups = {k: g for k, g in groups.items() if len(g) > 1}
+        if not groups: return
+        note = {i: t for i, _, t in self.footnotes}
+        noterefs = collections.defaultdict(list)
+        for i, _, auth, yr, *_ in self._note_refs():
+            noterefs[i].append((author_key(auth)[1], yr))
+        first = {}
+
+        def cite(name, yr, where):
+            for g in groups.values():
+                for _, e in g:
+                    if e['yr'] == yr and name in (e['key'], e['sortkey'][0]): first.setdefault(id(e), (len(first), where))
+
+        def text_cites(t):
+            for m in LETTER_CITE.finditer(t):
+                name = re.sub(r'^(?:See|In|As|By|From|Under|Also|Following|cf\.)\s+', '', m.group(1))
+                key = norm(re.split(r'\s(?:et al\.|and|&)\s?', name)[0].strip().split(',')[0]); base = ''
+                for y in re.findall(r'(?:\d{4}|n\.d\.)[a-z]?|\b[a-z]\b', m.group(2)):
+                    if len(y) > 1: y = y.replace('n.d.', 'nd'); base = split_year(y)[0]
+                    else: y = base + y
+                    yield m.start(), key, y
+
+        for p in self.paras:
+            if self.refsec[id(p)] or p.style.lower().startswith('toc'): continue
+            ev = [(pos, 0, key, yr, p.where) for pos, key, yr in text_cites(''.join(t for t, *_ in p.runs))]
+            for pos, i in note_positions(p.el):
+                ev += [(pos, 1, key, yr, f'note {self.note_no(i)}') for key, yr in noterefs.get(i, [])]
+                ev += [(pos, 1, key, yr, f'note {self.note_no(i)}') for _, key, yr in text_cites(note.get(i, ''))]
+            for _, _, key, yr, where in sorted(ev, key=lambda x: x[:2]): cite(key, yr, where)
+        for (_, base), g in groups.items():
+            g.sort(key=lambda x: x[0])
+            want = sorted(g, key=lambda x: first.get(id(x[1]), (len(first), ''))[0])  # stable: uncited last, in their present order
+            if want == g: continue
+            say = lambda e: f'first cited in {first[id(e)][1]}' if id(e) in first else 'not cited'
+            now = '; '.join(f'{e["yr"]} {say(e)}' for _, e in g)
+            fix = '; '.join(f'{old}: {e["text"].split(". ", 2)[-1][:45]}' for (old, _), (_, e) in zip(g, want))
+            self.add('REF-12_5_1-letters', 'reference_letters', 'Verify', 'reference list',
+                     f'Letters do not follow the order of first citation: {g[0][1]["text"].split(". ")[0][:60]} {now}',
+                     f'Order by first citation, cited before uncited: {fix}. Change the notes, the citations and the list order with it.')
+
+    def note_no(self, fid):
+        """The number the reader sees: the position of the note's first mark in the body (the id when it has none)."""
+        if not hasattr(self, '_nn'):
+            self._nn = {}
+            for r in self.doc.iter(W + 'footnoteReference'): self._nn.setdefault(r.get(W + 'id'), len(self._nn) + 1)
+        return self._nn.get(fid, fid)
+
+    def notes_vs_list(self):
+        """Retro R2 row 5 (FAO27112026 F1, F5): a full reference in a note says the same as its list entry: author, title,
+        italic part, year, place and publisher. The web address and the [Cited ...] date are not compared."""
+        self.mark('REF-note-list', 'notes_vs_list', 'full references in notes against the reference list')
+        if not self.refs: return
+        lst = []
+        for p in self.refs:
+            r = after_year(p.runs)
+            if r: lst.append((author_key(r[0])[1],) + r)
+        if not lst: return
+        sq = lambda s: re.sub(r'\s+', ' ', s).strip(' .,;')
+        start = next(k for k, p in enumerate(self.paras) if p is self.refs[0])
+        other = [sq(p.text).lower() for p in self.paras[start:] if not self.refsec[id(p)] and p.text]  # e.g. a Legal instruments list
+        for i, _, auth, yr, txt, ital in self._note_refs():
+            where = f'note {self.note_no(i)}'; key = author_key(auth)[1]
+            title = lambda t, fl: sq(ital_span(t, fl)[1] or t).lower()
+            mine = title(txt, ital)
+            same = [x for x in lst if x[0] == key]
+            hit = next((x for x in same if x[2] == yr and title(x[3], x[4]) == mine), None) \
+                or next((x for x in same if sq(x[3]).lower() == sq(txt).lower()), None) \
+                or next((x for x in same if x[2] == yr), None) \
+                or next((x for x in lst if title(x[3], x[4]) == mine), None)
+            if hit is None:
+                if not any(mine in o for o in other):
+                    self.add('REF-note-list', 'notes_vs_list', 'Verify', where, f'Reference in the note has no entry in the list: {auth}. {yr}. {txt[:120]}',
+                             'Add the entry, or correct the author or year.')
+                continue
+            _, lauth, lyr, ltxt, lital = hit
+            diffs = []
+            if sq(auth) != sq(lauth): diffs.append(('author', auth, lauth))
+            if yr != lyr: diffs.append(('year', yr, lyr))
+            head, span, tail = ital_span(ltxt, lital)
+            a = txt.find(span) if span else -1
+            if a >= 0:
+                if sq(txt[:a]) != sq(head): diffs.append(('title', txt[:a], head))
+                if sq(txt[a + len(span):]) != sq(tail): diffs.append(('place and publisher', txt[a + len(span):], tail))
+            elif sq(txt) != sq(ltxt):
+                diffs.append(('title or publisher', txt, ltxt))
+            it, lit = (sq(''.join(c for c, f in zip(t, fl) if f)) for t, fl in ((txt, ital), (ltxt, lital)))
+            if it != lit and a >= 0: diffs.append(('italic part', it, lit))
+            if diffs:
+                self.add('REF-note-list', 'notes_vs_list', 'Verify', where, f'{auth[:40]}. {yr}: ' + '; '.join(
+                    f'{k}: note "{cut(sq(x))}", list "{cut(sq(y))}"' for k, x, y in diffs), 'The note and its list entry must agree; check which one is right.')
 
     # ------------------------------------------------------------ settings / ToC
     def settings_toc(self):
@@ -1132,7 +1300,7 @@ class Audit:
                          'Remove the break and join the parts (para_ops join_next).')
 
     def run(self):
-        for f in (self.elements, self.citations, self.formatting, self.headings, self.lists, self.notes, self.consistency, self.references, self.settings_toc, self.visibility, self.run_format, self.footnote_format, self.delivery_extras, self.appendix2_italics, self.placeholders, self.unnumbered_boxes, self.title_format, self.retro_checks):
+        for f in (self.elements, self.citations, self.formatting, self.headings, self.lists, self.notes, self.consistency, self.references, self.reference_letters, self.notes_vs_list, self.settings_toc, self.visibility, self.run_format, self.footnote_format, self.delivery_extras, self.appendix2_italics, self.placeholders, self.unnumbered_boxes, self.title_format, self.retro_checks):
             f()
         return self
 

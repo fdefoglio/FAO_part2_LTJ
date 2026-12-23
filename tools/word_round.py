@@ -22,7 +22,9 @@ updated: N" (row 8); a round with text changes after the last toc round marks th
 toc_fresh fails (row 7); a deleted drawing whose image stays in the package refuses the round unless the ops include
 drop_orphan_media (row 13); --dry prints reference entries out of order after the ops (row 11); an op that leaves an
 Appendix 2 italic term roman is REFUSED (row 9); Rule B: a fix kind seen in three rounds of the job is printed and
-drafted into SKILL_CANDIDATES.md (row 24). Every round with ops keeps vNN_ops.json and vNN_kinds.json.
+drafted into SKILL_CANDIDATES.md (row 24). --dry also prints the sentences over 34 words the edit introduced
+(sentence_cap.py against "original", or against the parent when there is none; retro R2 row 7, 23 Dec 2026).
+Every round with ops keeps vNN_ops.json and vNN_kinds.json.
 Steps (text-preserving; the round is refused if any text changes):
   bold       bold_cleanup.py       (FAOSTYLE 9.2: bold out of running text; boxes, tables, captions, quotations kept)
   format     run_format_normalise.py (stray colour, highlight, character spacing)
@@ -32,7 +34,7 @@ Steps (text-preserving; the round is refused if any text changes):
 ops.json (para_ops.py, run-aware, body and text boxes, both copies); text changes are allowed and counted:
   {"op":"replace","find":regex,"old":..,"new":..,"expect":n} | insert_after | move_after | set_after | delete
   | set_run | set_style | clear_run_prop | join_next | note_prefix | note_replace | note_set_run | insert_after_table
-  | insert_ref | drop_orphan_media; filters in_table, style, txbx, drawing (see para_ops.py).
+  | note_delete (needs --allow-structure) | insert_ref | drop_orphan_media; filters in_table, style, txbx, drawing (see para_ops.py).
 --csv: the final check's *_editor_changes.csv becomes replace ops (csv_to_ops.py), expect = the count in the parent;
 rows it cannot apply safely are listed for Word. Combine with --ops if needed.
 Every round: structure guard against the parent (footnote references, tables, drawings, text boxes, section breaks,
@@ -47,7 +49,7 @@ Headings: every heading whose text changed is printed and logged; update the aut
 information)" (series default S7) in the same round.
 Layout: WORK\\WORD\\v00.docx, v01.docx ...; vNN_GATE_REPORT.md; vNN_ops_log.tsv; WORD_VERSIONS.md (the record).
 """
-import argparse, glob, hashlib, json, os, re, shutil, subprocess, sys, tempfile, zipfile, datetime
+import argparse, csv, glob, hashlib, json, os, re, shutil, subprocess, sys, tempfile, zipfile, datetime
 
 TOOLS = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, TOOLS)
@@ -393,6 +395,7 @@ def cmd_round(a):
         if ops:
             for f in ref_order_new(parent, cur):  # retro row 11
                 print('Reference order (docx_audit REF-12_5_1-001) after this round:', f)
+            dry_sentence_cap(job, parent, cur, tmp)
         print(f'\nDRY: would write {nn}. Text changes {nchg} paragraph(s){tocmsg}. Structure guard: {"OK" if not problems else "; ".join(problems)}'
               + (f'. ToC would be {toc_state}' if toc_state else ''))
         shutil.rmtree(tmp, ignore_errors=True); return
@@ -429,6 +432,24 @@ def parent_toc_stale(job, pn):
         if c and c[0] == pn:
             return 'ToC stale' in line
     return False
+
+
+def dry_sentence_cap(job, parent, cur, tmp):
+    """Print the sentences over 34 words that the edit introduced, before anything is written (retro R2 row 7, D72)."""
+    orig = (load_cfg(job).get('gates') or {}).get('original')
+    orig = os.path.join(job, orig) if orig and not is_na(orig) else ''
+    base, name = (orig, 'the original') if orig and os.path.exists(orig) else (parent, 'the parent version')
+    tsv = os.path.join(tmp, 'sentence_cap.tsv')
+    # no -I here, as in run_gates.py: spaCy needs packages from the user site-packages
+    r = subprocess.run([sys.executable, '-X', 'utf8', os.path.join(TOOLS, 'sentence_cap.py'), cur, '--original', base, '--out', tsv],
+                       capture_output=True, text=True, encoding='utf-8', errors='replace')
+    if not os.path.exists(tsv):
+        print('sentence_cap NOT RUN: ' + ((r.stdout + r.stderr).strip().splitlines() or ['no output'])[-1]); return
+    with open(tsv, encoding='utf-8-sig', newline='') as f:
+        rows = [x for x in csv.reader(f, delimiter='\t') if x and x[0] == 'INTRODUCED']
+    print(f'Sentences over 34 words introduced by the edit (against {name}): {len(rows)}')
+    for _, n, where, s in rows:
+        print(f'  {n} words, {where}: {s}')
 
 
 def ref_order_new(parent, cur):
