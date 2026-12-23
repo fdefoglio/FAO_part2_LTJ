@@ -39,13 +39,13 @@ python -I -X utf8 C:\Temp\Research-LE\_tools\word_round.py round --note "ToC upd
 Steps: `bold` (bold out of running text, FAOSTYLE 9.2), `format` (stray colour and highlight anywhere in the body, tables included; character spacing), `footnotes` (note size and font; every note paragraph in Footnote Text) are text-preserving; `toc` (updates every ToC field through Word COM) may change only the ToC entries (rule 6b).
 
 Ops (`para_ops.py`, run-aware, body and both copies of text boxes), each with `"expect": n`:
-`replace` (`find`, `old`, `new`), `insert_after` (`text` or `text_md`, `template`), `move_after` (`dest`, `pPr_from`), `set_after` (`after`), `delete` (whole paragraphs), `set_run` (`old`, `prop`: set b, i … on exactly that text; `nth`: the k-th occurrence), `set_style` (`pPr_from`, optional `pPr_style`, `clear`: copy another paragraph's properties), `clear_run_prop` (`props`), `join_next` (remove page breaks in the paragraph and join the next one to it), `note_prefix` (`id`, `text`: prefix a footnote), `note_replace` (`find` on note text, `old`, `new`), `note_set_run` (`old`, `prop`, `nth`), `insert_after_table` (`text` or `text_md`, `template`: a source line under a table), `insert_ref` (`list`: regex on the list heading, `text_md`: a new reference entry put at its sorted place), `drop_orphan_media` (after deleting a figure). Filters on any op: `in_table` (true/false), `style` (paragraph style id), `txbx` (regex on a text box's text), `drawing` (true/false: the paragraph holds an image). Example: `{"op":"replace","find":"<regex on paragraph text>","old":"…","new":"…","expect":1}`.
+`replace` (`find`, `old`, `new`), `insert_after` (`text` or `text_md`, `template`), `move_after` (`dest`, `pPr_from`), `set_after` (`after`), `delete` (whole paragraphs), `set_run` (`old`, `prop`: set b, i … on exactly that text; `nth`: the k-th occurrence), `set_style` (`pPr_from`, optional `pPr_style`, `clear`: copy another paragraph's properties), `clear_run_prop` (`props`), `join_next` (remove page breaks in the paragraph and join the next one to it), `note_prefix` (`id`, `text`: prefix a footnote), `note_replace` (`find` on note text, `old`, `new`), `note_set_run` (`old`, `prop`, `nth`), `note_delete` (`find` on note text: remove a footnote and its mark; needs `--allow-structure`, so Frans's yes first), `insert_after_table` (`text` or `text_md`, `template`: a source line under a table), `insert_ref` (`list`: regex on the list heading, `text_md`: a new reference entry put at its sorted place; "n.d." sorts after the author's dated works), `drop_orphan_media` (after deleting a figure). Filters on any op: `in_table` (true/false), `style` (paragraph style id), `txbx` (regex on a text box's text), `drawing` (true/false: the paragraph holds an image). Example: `{"op":"replace","find":"<regex on paragraph text>","old":"…","new":"…","expect":1}`.
 - `text_md` uses the editor_tool markdown: `**…**` is a bold run, `*…*` an italic run, so one op writes a reference entry fully formatted.
 - `replace` and `note_replace` write only the part of `old`/`new` that differs; the shared start and end stay in their runs (italic *et al.* was lost three times when the whole span was rewritten).
 - After the ops, every paragraph a `replace`, `note_replace` or `insert_*` wrote is checked for the Appendix 2 "italicized" terms (*et al.*, *inter alia* …). A roman one is REFUSED: "et al. would be roman: add set_run i" (a `set_run` later in the same ops file counts; `"roman_ok": true` on the op accepts it, for example inside a quotation).
 - `find`, `template`, `dest` and `pPr_from` match across a non-breaking space: `Figure A1.1` finds `Figure<NBSP>A1.1`.
 - A round that deletes a drawing and leaves its image in the package is refused until the ops include `drop_orphan_media`.
-- `--dry` prints any reference entry the ops leave out of order (docx_audit REF-12_5_1-001).
+- `--dry` prints any reference entry the ops leave out of order (docx_audit REF-12_5_1-001) and every sentence over 34 words the edit introduced (`sentence_cap`). Split those sentences before the round is written (FAO27112026 D72: they cost two extra rounds).
 
 ## Catalogue of the fixes the VGGT job needed
 
@@ -73,6 +73,7 @@ Each is a recurring request. Build it as a step or an ops pattern; do not invent
 | Author answer in a footnote | `note_replace` (changed words only) + `note_set_run` where a term must be italic |
 | Source line under a table or box | `insert_after_table` with a source-line template |
 | New reference entry | `insert_ref` with `text_md` `'**Author, A.** Year. *Title*. …'`; *et al.* italic; it goes to its sorted place ("de Oliveira" under O, S25) |
+| Reference entry in the wrong list or place | `move_after` (`dest` = the entry it must follow), or `delete` and `insert_ref` with the right `list`; then read the `--dry` order check |
 | Delete a figure | `delete` the caption, the image (filter `drawing`) and the callout paragraph; `--allow-structure`; `drop_orphan_media` |
 
 ## Traps from the VGGT recheck
@@ -83,6 +84,7 @@ Each is a recurring request. Build it as a step or an ops pattern; do not invent
 - **Never skip the dry run** on the first round of a new kind of fix.
 - **Labels after Box/Table/Figure use a non-breaking space** (VGGT D83–92). `find` matches across it; `old` in a `replace` does not, so copy the label with its NBSP or replace only the words after it.
 - **Table cells: read the effective formatting first** (FAO27112026 E30). Before adding direct bold, italic or size to a table cell, check what the table style already gives it, including the conditional formats (`firstRow`, `firstCol`, banding) in `w:tblLook` and the style's `w:tblStylePr`. In v05 direct bold was added to header cells that TableGrid already set bold, and Word dropped it in v08. Set the property only where the effective value differs.
+- **After a reworded sentence, read the next one:** its They, It or This must still point to the right noun (FAO27112026 F2: "They" pointed to the indicators after v09).
 
 ## Hand-over
 

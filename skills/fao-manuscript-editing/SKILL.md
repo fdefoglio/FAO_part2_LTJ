@@ -397,7 +397,9 @@ each. A text box is edited as its own small manuscript and written back to
    table and figure (plural and range callouts count), source lines, caption
    position and numbering, alt text on pictures, list lead-ins and list
    punctuation, heading case and levels, note indicators and long notes,
-   citation two-way check, reference order, compound and capital
+   citation two-way check, reference order, letters after the year in the
+   order of first citation (notes included), full references in notes
+   against their list entries, compound and capital
    consistency, text colour against its background, stray run formatting,
    ToC and settings, and Appendix 2 italics (DLV-appendix2: every entry
    marked "italicized", such as et al., inter alia, in situ, ex ante, must
@@ -1169,7 +1171,14 @@ Rulings that live only in `DECISIONS.md` are lost to the next job: the skill nev
 
 ### Phase 12 — Finalization round: author answers (VGGT D116–118, D120–122, 3–4 Dec 2026)
 
-When the author returns the comment sheet after delivery, the answers are applied as Word rounds and the same sheet goes back with what was done. There is no second question round: open points are reported on the sheet (memory `fao-finalization-delivery`).
+When the author returns the comment sheet after delivery, the answers are applied as Word rounds and the same sheet goes back with what was done. There is no second question round, and open points are reported on the sheet (memory `fao-finalization-delivery`), with one exception: when the client answers only in part, a second set of questions may go out, limited to the unanswered points and to points the answers themselves raise (FAO27112026 au022–au024).
+
+**Interim version** (FAO27112026 D74). When Frans rules that the client gets the text before the final check, send the current version as an interim one:
+- only on his ruling for this document, logged in `DECISIONS.md` with its date and version number;
+- the version's gate report is clean;
+- a copy goes to `DELIVERY\INTERIM_<date>\`, and its name ends in `_Interim_<date>.docx`, never `_Edited`;
+- the email says it is not the final version and what is still to come;
+- no `FINAL_CHECK_RECEIPT.md` and no `package_delivery.py`: Phase 10 and the receipt remain required for the final version.
 
 1. Save the returned workbooks in `WORK\AUTHOR_RESPONSES_<date>\`; check that no question text changed (the first four columns must equal the sheet that was sent; `finalize_sheet.py` checks this again in step 4).
 2. Triage in `TRIAGE.md`: A, apply as given; B, needs a ruling. Put the B items to Frans as one decision table.
@@ -1177,7 +1186,7 @@ When the author returns the comment sheet after delivery, the answers are applie
 4. Fill the same sheet's Status and Editor note: write `WORK\<doc>_status.tsv` (ID, Status, Editor note) while applying, then `finalize_sheet.py --returned <returned>.xlsx --sent <sheet as sent>.xlsx --notes WORK\<doc>_status.tsv --out WORK\delivery_build\<name>_CommentSheet.xlsx` (`--no-answer` for a sheet returned blank). Status and notes follow `references/comment-sheet.md` "Build, return and finalisation".
 5. `package_delivery.py --finalization "<reason>" --gate <vNN>_GATE_REPORT.md --zip <name>_FINALIZED_<date>.zip …` per document: it backs up the previous DELIVERY files, replaces them, writes `FINALIZATION_RECEIPT.md` and adds the files to `DELIVERY\SEND_<date>\` (Phase 10, last paragraph). Add `--tracked` only when Frans asks for the tracked copy.
 6. The zip is the same for every document of the delivery (give the same `--zip`).
-7. Write a Gmail draft in the thread without an attachment; Frans attaches the files and sends (house rule H9). Claude never sends.
+7. Check every note, table, figure and section number in the email against the attached file; where the client's own table uses old numbers, give both ("note 11, your note 13"). Write a Gmail draft in the thread without an attachment; Frans attaches the files and sends (house rule H9). Claude never sends.
 
 On a later author round, repeat these steps, and re-read every Editor note of the documents touched for reasons that are now stale (VGGT: the S4 note was trimmed on 4 Dec).
 
@@ -1285,7 +1294,7 @@ final DOCX. Item "final consolidated edited text" is the one people actually nee
 - [ ] Phase 9: DOCX produced by editor_tool round-trip import into the unedited source DOCX; import verification done; NOCS delivery gate passed on the exact delivered file (Apply 0, receipt saved with the delivery files); acronym delivery check clean (no undefined first use without `[EXPANSION NEEDED]` and an author row); [SPECIAL]-skipped edits and importer-reported paragraphs listed in the DOCX action sheet; post-edit audit flag list produced
 - [ ] Coverage check at intake: text boxes, multi-paragraph footnotes and other non-exported content listed with a plan; text boxes edited and written back to both copies
 - [ ] Word-file delivery audit on every delivered file: content and footnote check clean; no empty spacing paragraphs, bold or stray run formatting in running text; `docx_audit.py` Apply 0; every preflight "module not built" or DOCX-only rule has a recorded result (open 0); author rows consolidated and stale rows updated; workbooks rebuilt; re-gated; changed pages looked at; `DOCX_AUDIT_REPORT.md` written
-- [ ] Phase 10 final check run in a fresh Opus session Frans started (JWGD procedure) on the exact delivered file, after the `toc` round and with the Editor tab at 0; `FINAL_CHECK_RECEIPT.md` written and verified by `package_delivery.py --final-check`; no document called ready, final or sent before this
+- [ ] Phase 10 final check run in a fresh Opus session Frans started (JWGD procedure) on the exact delivered file, after the `toc` round and with the Editor tab at 0; `FINAL_CHECK_RECEIPT.md` written and verified by `package_delivery.py --final-check`; no document called ready, final or sent before this (an interim version on Frans's ruling: Phase 12)
 - [ ] Phase 11 retro run (fresh Opus session started by Frans): every `skill` and `house` ruling and every fix repeated three times or more is in the table Frans answered; approved patches merged to `main` and synced; handover says "Retro: done, PR <n>"
 - [ ] Conflicts hit during the run noted in the technical review report
 - [ ] Editorial notes labelled; blockers separated from editorial fixes; no mandatory rule offered to the author as a choice

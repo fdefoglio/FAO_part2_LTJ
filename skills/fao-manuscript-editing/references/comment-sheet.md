@@ -178,7 +178,8 @@ sheet, which stays with the editor.
    outside this list, or changed question columns (`--no-answer` for a blank sheet).
 5. **Verify** each row against the delivered file (`sheet_quote_check.py` in the gates).
 6. **No second question round:** open points stay on the returned sheet (memory
-   `fao-finalization-delivery`; the whole round is Phase 12 in SKILL.md).
+   `fao-finalization-delivery`; the whole round is Phase 12 in SKILL.md). Exception:
+   the client answered only in part (Phase 12).
 
 ## After the round
 
