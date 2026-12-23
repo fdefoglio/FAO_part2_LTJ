@@ -12,6 +12,7 @@ ops JSON list: {"op":"replace","find":regex-on-para-text,"old":..,"new":..,"expe
  {"op":"note_prefix","id":footnote_id,"text":..}           prefix a footnote's text (once)
  {"op":"insert_after_table","find":..,"text":..,"template":regex}  new paragraph after the (outermost) table holding the match
  {"op":"note_replace","find":..,"old":..,"new":..}         replace text inside footnote paragraphs (find = regex on note text)
+ {"op":"note_delete","find":regex-on-note-text}          remove a footnote and its mark (needs --allow-structure in word_round.py)
  {"op":"drop_orphan_media"}                              remove image relationships no drawing references (after deleting a figure)
  {"op":"note_set_run","find":..,"old":..,"prop":..,"nth":k}  set_run inside footnote paragraphs (4 Dec 2026: note_replace across runs loses et al. italics)
  {"op":"insert_ref","list":regex-on-list-heading,"text_md":..,"template":regex|null}  new reference entry at its sorted place
@@ -336,6 +337,16 @@ def run(src,dst,ops,log):
                     k=replace(fq,o['old'],o['new']); n+=k
                     if k: touched.append(('note',o))  # re-found in the final notes part (a later op may re-parse it)
             if not hasattr(fp,'element'): fp._blob=_et.tostring(root,xml_declaration=True,encoding='UTF-8',standalone=True)
+        elif o['op']=='note_delete':  # 23 Dec 2026 (FAO27112026 D66): remove a footnote and its reference mark in the body
+            fp,root=_note_root(d)
+            for fn in list(root.findall(qn('w:footnote'))):
+                if not any(_m(o['find'],text(fq)) for fq in fn.iter(W)): continue
+                refs=[r for r in d.element.body.iter(qn('w:footnoteReference')) if r.get(qn('w:id'))==fn.get(qn('w:id'))]
+                if len(refs)!=1: continue
+                r=refs[0].getparent(); r.remove(refs[0])
+                if all(c.tag==qn('w:rPr') for c in r): r.getparent().remove(r)
+                root.remove(fn); n+=1
+            if not hasattr(fp,'element'): fp._blob=__import__('lxml.etree',fromlist=['x']).tostring(root,xml_declaration=True,encoding='UTF-8',standalone=True)
         elif o['op']=='delete':  # remove whole paragraphs (30 Nov 2026, FAO27112026: unused abbreviation-list entries)
             for q in ps: q.getparent().remove(q); n+=1
         elif o['op']=='set_after':

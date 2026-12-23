@@ -18,7 +18,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from thv_scan import texts  # noqa: E402
 
 QUOTE = re.compile(r'“[^”]*”|"[^"]*"|‘[^’]{12,}’')
-REF = re.compile(r'^(.+?)\.?\s+(?:\d{4}[a-z]?|n\.d\.[a-z]?|\[Year to be supplied by author\.\])\.')
+REF = re.compile(r'^(.+?)\.?\s+(?:\d{4}[a-z]?|n\.d(?:\.[a-z])?|\[Year to be supplied by author\.\])\.')
 
 
 def norm(s):
